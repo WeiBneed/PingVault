@@ -15,13 +15,15 @@ d:\agent\SubRadar\
 ├── docs/
 │   ├── mvp_spec.md                        # 产品定位、MVP 功能范围与 M1-M4 验收里程碑总纲
 │   ├── engineering_spec.md                # 本文档（唯一权威工程实施规范）
+│   ├── task.md                            # M0-M4 跨对话进度打卡与 Git 提交检查点清单
 │   ├── prototype.html                     # 深海暗夜毛玻璃高保真交互原型参考
 │   └── assets/                            # 默认深海静态插画与动态海浪 MP4 素材库（前端直接复用）
 ├── backend/
 │   ├── alembic/                           # Alembic 数据库迁移脚本目录
-│   │   ├── versions/                      # 版本迁移文件（M1 初始化全量 7 张表与索引）
+│   │   ├── versions/                      # 版本迁移文件（M0 初始化全量 7 张表与索引）
 │   │   └── env.py                         # 迁移运行环境配置
 │   ├── alembic.ini                        # Alembic 配置文件
+│   ├── pyproject.toml                     # Ruff 代码规范与 Pytest 异步测试配置
 │   ├── app/
 │   │   ├── main.py                        # FastAPI 应用入口、lifespan(DB/APScheduler)、静态资源与 SPA 托管
 │   │   ├── core/
@@ -101,6 +103,7 @@ d:\agent\SubRadar\
 │   │   ├── lib/
 │   │   │   ├── api.ts                     # 统一封装 fetch 客户端（JSON/Multipart、统一错误解析与标准错误码映射）
 │   │   │   ├── format.ts                  # 金额格式化、币种符号、本机日期/星期格式化与剩余天数计算
+│   │   │   ├── utils.ts                   # Tailwind 类名合并工具函数 cn()
 │   │   │   └── imageCompress.ts           # 上传截图前端 Canvas 等比缩放压缩（长边 ≤ 2048px）
 │   │   ├── types/
 │   │   │   └── api.ts                     # 与后端 Pydantic Schema 严格对齐的 TypeScript 接口定义
@@ -147,6 +150,7 @@ d:\agent\SubRadar\
 ├── scripts/
 │   ├── dev.ps1                            # Windows 本地一键启动前后端开发脚本
 │   └── dev.sh                             # macOS / Linux 本地一键启动开发脚本
+├── start.bat                              # Windows 双击/命令行快捷启动入口脚本（对齐 MVP 开箱即用规范）
 ├── .env.example                           # 环境变量示例模板
 ├── Dockerfile                             # 多阶段单容器构建（Node 20 打包前端 + Python 3.11 托管全栈）
 └── docker-compose.yml                     # 单端口一键启动与 ./data:/app/data 持久化挂载配置
@@ -799,6 +803,40 @@ M1 阶段开箱即内置以下 18 个模板（含标准分类、默认币种/周
 
 ---
 
+## 十三、研发流程、原子提交与质量门禁规范（Engineering Workflow & DoD） `[已锁定]`
+
+借鉴一线科技大厂（Google Small CLs、字节/阿里前后端契约先行与 Trunk-Based Development）核心研发纪律，针对本单仓全栈（Monorepo）MVP 制定以下强制执行准则（任务拆解清单详见 `docs/task.md`）：
+
+### 13.1 纵向切片与前后端双子步颗粒度（Small Atomic Steps）
+* **禁止跨层巨型单步编码**：保留 `M1 ～ M4` 四大业务纵向里程碑，严禁一次性在单次开发周期内混写上千行前后端代码。
+* **标准 A/B 双子步切分**：
+  1. **`Mx-A`（后端契约、业务逻辑与单测闭环）**：严格对齐本文档第四～九节完成 Service、Adapter、Pydantic Schema 与 FastAPI 路由，补齐对应 `pytest` 单元与集成测试，确保接口契约与边界条件 100% 稳固后先行提交。
+  2. **`Mx-B`（前端类型对齐、组件与视图交互闭环）**：严格对齐 `Mx-A` 已验证的接口 Schema 扩展 `frontend/src/types/api.ts`，对照本文档第十节与 `docs/prototype.html` 完成公共动效/SVG 组件及页面视图，通过类型检查与生产构建后独立提交。
+  3. **`M4-C`（容器化与交付收口）**：在全量功能稳定后独立完成多阶段 `Dockerfile`、`docker-compose.yml`、`start.bat` 与 `README.md`，避免过早引入容器构建干扰日常迭代。
+
+### 13.2 主干开发与 Conventional Commits 提交规范
+* **主干绿灯原则（Green Mainline）**：统一在 `main` 主干推进原子提交，任何未通过下方 13.3 质量门禁的半成品代码严禁执行 `git commit`。
+* **约定式提交格式（Conventional Commits）**：
+  * 格式：`<type>(<scope>): <imperative summary>`
+  * 标准 `type`：`feat`（新功能）、`fix`（缺陷修复）、`refactor`（重构）、`test`（测试补强）、`docs`（文档）、`chore`（构建/容器/杂项）。
+  * 标准 `scope`：`m0`、`m1-api`、`m1-ui`、`m2-api`、`m2-ui`、`m3-api`、`m3-ui`、`m4-api`、`m4-ui`、`release`。
+* **安全防泄密红线**：每次 `git add` 前必须核验 `git status`，严禁将 `.env`、`data/*`（`!data/.gitkeep` 除外，严防泄露 `.master_key` 与 `subradar.db`）、`node_modules/`、`frontend/dist/`、`.venv/` 纳入版本库。
+
+### 13.3 子步准出标准（Definition of Done, DoD）
+* **通用代码可审阅性规范（Code Reviewability）**：
+  * **模块与组件头注释**：所有核心 Python 模块、ORM 模型与前端核心库/复合组件顶部需附带一句话中文职责说明，交代其在分层架构中的定位。
+  * **重要函数与边界注释**：关键业务函数、算法逻辑（如月末安全滚动、CSV 周期评分、暴涨双重止损、冷却去重）及安全/测试隔离设计（如惰性连接池、SSRF 豁免边界、密文前缀与外键级联）必须编写简明中文注释说明“为什么这样做”及核心边界条件；严禁堆砌逐行复述语法的无意义废话注释。
+* **后端子步（`Mx-A`）准出门禁**：
+  1. 静态检查：`ruff check backend` 零告警；
+  2. 自动化测试：`pytest backend/tests` 全绿（新增外部 HTTP/SMTP/AI 调用的测试必须使用 Mock/Fixture 隔离，严禁单测依赖真实外网或污染仓库 `data/` 目录）；
+  3. 数据库迁移（如有模型变更）：`alembic upgrade head` 零报错。
+* **前端子步（`Mx-B`）准出门禁**：
+  1. 严格类型检查：`npm run typecheck`（`vue-tsc --noEmit`，`strict: true`）零报错；
+  2. 生产打包校验：`npm run build` 零报错，且 `index.html` 与组件中零外部 CDN 运行时依赖；
+  3. 视觉与交互还原：对照 `docs/prototype.html` 核验毛玻璃层级、翻页数字错峰动画、电流边框克制使用规则、空状态与错误码行内提示。
+
+---
+
 ## 附录：第二轮细化边界决议归档（`D-01 ～ D-05` `[已锁定]`）
 
 以下 5 项跨文档落地细节已于 2026-12-02 经用户确认**「全部采纳」**并同步合入本规范正文，至此本文档无任何未决待确认项：
@@ -807,4 +845,4 @@ M1 阶段开箱即内置以下 18 个模板（含标准分类、默认币种/周
 2. **`D-02` 前端路由与单端口 SPA Fallback `[已锁定]`**：采用 `vue-router` HTML5 History 模式（`/`、`/subscriptions`、`/probes`、`/inbox`、`/settings`），`<OceanBackground />` 置于路由外层保证切页视频不断流，FastAPI 对未知前端路径回退返回 `index.html`。
 3. **`D-03` 订阅三态筛选与「已完成退订」止损闭环 `[已锁定]`**：仅 `active` 计入首页支出统计、30 天时间线与临期提醒；订阅管理页提供状态筛选（默认展示生效中），退订指南抽屉底部提供 **`[我已完成退订（标为已取消）]`** 快捷归档按钮。
 4. **`D-04` 全局预警初值与每日扫描调度时刻 `[已锁定]`**：全局域名/SSL 默认预警天数（14 天）仅作为新建探针表单初值，实际告警以单探针 `threshold_value` 为准；订阅临期扫描固定在 `Asia/Shanghai` 每日 `09:00` 执行，并在服务启动 30 秒后自动补扫一次防关机漏报。
-5. **`D-05` 单一真相源（SSOT）文档收敛 `[已锁定]`**：前期过渡草稿与过程扫描记录已全部清理归并，`docs/` 目录仅保留 **`docs/mvp_spec.md` + `docs/engineering_spec.md` + `docs/prototype.html` + `docs/assets/`** 作为正式开发的唯一工程权威依据。
+5. **`D-05` 单一真相源（SSOT）文档收敛 `[已锁定]`**：前期过渡草稿与过程扫描记录已全部清理归并，`docs/` 目录仅保留 **`docs/mvp_spec.md` + `docs/engineering_spec.md` + `docs/task.md` + `docs/prototype.html` + `docs/assets/`** 作为正式开发的唯一工程权威依据。
