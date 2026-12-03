@@ -1,0 +1,41 @@
+/**
+ * 金额、币种符号与本机日历日期格式化工具。
+ */
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  CNY: '¥',
+  USD: '$',
+  EUR: '€',
+  HKD: 'HK$',
+  JPY: '¥',
+  GBP: '£',
+}
+
+const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'] as const
+
+export function getCurrencySymbol(currency: string): string {
+  return CURRENCY_SYMBOLS[currency.toUpperCase()] ?? `${currency} `
+}
+
+/** 按币种符号格式化金额（默认保留 2 位小数，微小 API 消耗可传 4 位）。 */
+export function formatCurrency(amount: number, currency = 'CNY', decimals = 2): string {
+  const sym = getCurrencySymbol(currency)
+  return `${sym}${amount.toFixed(decimals)}`
+}
+
+/** 生成顶部栏常驻本机实时日期文案（如 "2026年12月3日 · 周四"）。 */
+export function formatLocalHeaderDate(now: Date = new Date()): string {
+  const year = now.getFullYear()
+  const month = now.getMonth() + 1
+  const day = now.getDate()
+  const weekday = WEEKDAYS[now.getDay()]
+  return `${year}年${month}月${day}日 · ${weekday}`
+}
+
+/** 按本地零点对齐计算距离下次扣费日（YYYY-MM-DD）的精确剩余天数。 */
+export function calcDaysLeft(nextBillingDate: string, now: Date = new Date()): number {
+  const [y, m, d] = nextBillingDate.split('-').map(Number)
+  if (!y || !m || !d) return 0
+  const targetMidnight = new Date(y, m - 1, d).getTime()
+  const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+  return Math.round((targetMidnight - todayMidnight) / 86_400_000)
+}
