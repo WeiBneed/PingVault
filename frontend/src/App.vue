@@ -1,18 +1,14 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import OceanBackground from '@/components/layout/OceanBackground.vue'
 import AppSidebar from '@/components/layout/AppSidebar.vue'
 import AppHeader from '@/components/layout/AppHeader.vue'
 import AppToast from '@/components/common/AppToast.vue'
 import SubscriptionModal from '@/components/modals/SubscriptionModal.vue'
-import { fetchDashboardSummary } from '@/lib/api'
+import ImportUploadModal from '@/components/modals/ImportUploadModal.vue'
 import { useAppStore } from '@/stores/appStore'
-import { useToastStore } from '@/stores/toastStore'
 
-const router = useRouter()
 const appStore = useAppStore()
-const toastStore = useToastStore()
 
 const addSubModalOpen = ref(false)
 const refreshKey = ref(0)
@@ -21,24 +17,19 @@ function handleOpenAddSub(): void {
   addSubModalOpen.value = true
 }
 
-async function handleGlobalSubSaved(): Promise<void> {
+async function handleGlobalDataMutated(): Promise<void> {
   refreshKey.value += 1
-  try {
-    const summary = await fetchDashboardSummary()
-    appStore.setBadges(summary.badges)
-  } catch {
-    // 忽略后台徽章同步异常
-  }
+  await appStore.refreshBadges()
 }
 
 function handleOpenImport(mode: 'csv' | 'screenshot'): void {
-  const label = mode === 'csv' ? 'CSV 账单解析' : '截图 AI 识别'
-  toastStore.push(`${label}上传弹窗将在 M2 阶段启用`, 'info')
-  void router.push('/inbox')
+  appStore.openImportModal(mode)
 }
 
 onMounted(() => {
   void appStore.checkHealth()
+  void appStore.loadSettings()
+  void appStore.refreshBadges()
 })
 </script>
 
@@ -61,7 +52,14 @@ onMounted(() => {
   <SubscriptionModal
     :open="addSubModalOpen"
     @close="addSubModalOpen = false"
-    @saved="handleGlobalSubSaved"
+    @saved="handleGlobalDataMutated"
+  />
+
+  <ImportUploadModal
+    :open="appStore.importModalOpen"
+    :mode="appStore.importModalMode"
+    @close="appStore.closeImportModal()"
+    @imported="handleGlobalDataMutated"
   />
 
   <AppToast />

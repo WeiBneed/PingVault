@@ -161,10 +161,10 @@ onMounted(() => {
         <button
           type="button"
           class="btn-secondary text-xs px-4 py-2 flex items-center gap-1.5 font-medium"
-          @click="router.push('/inbox')"
+          @click="appStore.openImportModal('csv')"
         >
           <FileSpreadsheet class="w-3.5 h-3.5 text-slate-300" />
-          <span>前往导入 CSV / 截图</span>
+          <span>导入 CSV / 截图</span>
         </button>
       </template>
     </EmptyStateCard>

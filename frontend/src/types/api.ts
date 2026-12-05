@@ -159,3 +159,74 @@ export interface DemoSeedResponse {
   pending_items_added: number
   probes_added: number
 }
+
+export type ImportSourceType = 'csv' | 'screenshot'
+
+export interface PendingItemRead {
+  id: number
+  source_type: ImportSourceType | string
+  confidence: number
+  service_name: string
+  category: SubscriptionCategory | string
+  amount: number
+  currency: CurrencyCode | string
+  billing_cycle: BillingCycle | string
+  next_billing_date: string | null
+  is_trial: boolean
+  raw_summary: string
+  is_duplicate: boolean
+  matched_subscription_id: number | null
+  original_amount: number | null
+  status: string
+  created_at: string
+  updated_at: string
+}
+
+export interface CsvImportResponse {
+  platform: 'wechat' | 'alipay'
+  scanned_rows: number
+  created_count: number
+  updated_count: number
+  items: PendingItemRead[]
+}
+
+export interface ScreenshotImportResponse {
+  created_count: number
+  updated_count: number
+  items: PendingItemRead[]
+}
+
+export interface InboxConfirmPayload {
+  service_name: string
+  category: string
+  amount: number
+  currency: string
+  billing_cycle: string
+  next_billing_date: string
+  is_trial: boolean
+  save_as_new: boolean
+}
+
+export interface InboxConfirmResponse {
+  confirmed: boolean
+  item_id: number
+  action: 'updated' | 'created'
+  subscription: SubscriptionRead
+}
+
+export interface InboxConfirmAllResponse {
+  confirmed_count: number
+  skipped_missing_date_count: number
+}
+
+export interface SettingsRead {
+  ai_base_url: string
+  ai_model: string
+  ai_api_key_mask: string
+  ai_configured: boolean
+  sub_remind_days: number[]
+  default_infra_remind_days: number
+  cooldown_hours: number
+  default_spike_multiplier: number
+  appearance: AppearanceConfig
+}
