@@ -81,13 +81,13 @@
 - **✅ 准出门禁**：`tests/test_csv_import.py`（构造真实格式 `UTF-8-SIG` 微信与 `GB18030` 支付宝样本，覆盖退款剔除、涨价识别、单笔关键词、周度防误判）全绿，`ruff check backend` 零告警
 - **🔖 本地提交**：`feat(m2.1): add dual-encoding WeChat/Alipay CSV parsers and recurring billing detector`
 
-### [ ] M2.2：后端视觉提取、基础设置接口与收件箱两级查重事务 API
+### [x] M2.2：后端视觉提取、基础设置接口与收件箱两级查重事务 API
 - **📖 必读锚点**：`engineering_spec.md` **§4.2(表2/表7)**、**§5.3**、**§5.5(settings & ai/test)**、**§7.2**、**§8.1(`SUBRADAR_ALLOW_LOCAL_AI_URL`)**、**§9.2**、**§12.3**
 - **📂 核心改动边界（后端）**：`services/vision_import.py`、`services/inbox_service.py`、`schemas/inbox.py`、扩展 `schemas/system.py`、`api/v1/imports.py`、`api/v1/inbox.py`、扩展 `api/v1/system.py`（挂载 `GET/PUT /settings` 与 `POST /settings/ai/test`）
 - **🎯 防模糊关键红线**：
-  - [ ] `vision_import.py`：未配置 `ai.api_key` 立即返 `400 AI_NOT_CONFIGURED`；Base URL 校验遵循 `SUBRADAR_ALLOW_LOCAL_AI_URL`（为 `true` 时豁免本机 Ollama）；Prompt 严禁编造看不见的扣款日（缺失输出 `null`）；解析响应正则剥离 ```` ```json ```` 围栏并逐条容错校验（单条脏数据跳过不毁整张图）；上游超时/401/429 统一映射 `502 AI_UPSTREAM_ERROR`
-  - [ ] `inbox_service.py`：草稿写入幂等防重（同 `source_type` + 同归一化名称更新原 `pending` 草稿）；两级查重（① `template_key`；② 归一化名称）动态计算 `is_duplicate`、`matched_subscription_id`、`original_amount`
-  - [ ] `POST /inbox/{id}/confirm`：`next_billing_date` 缺失返 `422 VALIDATION_ERROR`；默认合并更新原订阅（保留原分类、退订指引与备注），传 `save_as_new=True` 则新建独立订阅；`POST /inbox/confirm-all` 自动跳过无日期项并返回 `skipped_missing_date_count`
+  - [x] `vision_import.py`：未配置 `ai.api_key` 立即返 `400 AI_NOT_CONFIGURED`；Base URL 校验遵循 `SUBRADAR_ALLOW_LOCAL_AI_URL`（为 `true` 时豁免本机 Ollama）；Prompt 严禁编造看不见的扣款日（缺失输出 `null`）；解析响应正则剥离 ```` ```json ```` 围栏并逐条容错校验（单条脏数据跳过不毁整张图）；上游超时/401/429 统一映射 `502 AI_UPSTREAM_ERROR`
+  - [x] `inbox_service.py`：草稿写入幂等防重（同 `source_type` + 同归一化名称更新原 `pending` 草稿）；两级查重（① `template_key`；② 归一化名称）动态计算 `is_duplicate`、`matched_subscription_id`、`original_amount`
+  - [x] `POST /inbox/{id}/confirm`：`next_billing_date` 缺失返 `422 VALIDATION_ERROR`；默认合并更新原订阅（保留原分类、退订指引与备注），传 `save_as_new=True` 则新建独立订阅；`POST /inbox/confirm-all` 自动跳过无日期项并返回 `skipped_missing_date_count`
 - **✅ 准出门禁**：新增 `tests/test_m2_vision_and_inbox.py`（覆盖 AI 未配置/围栏剥离/脏数据容错 Mock、上传幂等、合并更新 vs `save_as_new`、批量跳过缺失日期）全绿，`ruff check backend` 零告警
 - **🔖 本地提交**：`feat(m2.2): implement vision import, AI settings endpoints and inbox deduplication API`
 
