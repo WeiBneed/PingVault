@@ -3,7 +3,12 @@
  * 自动处理 JSON Content-Type（FormData 上传除外），并将后端标准错误包
  * { error: { code, message, detail } } 解析为强类型 ApiClientError。
  */
-import type { ApiErrorEnvelope, HealthResponse } from '@/types/api'
+import type {
+  ApiErrorEnvelope,
+  DashboardSummaryResponse,
+  DemoSeedResponse,
+  HealthResponse,
+} from '@/types/api'
 
 export class ApiClientError extends Error {
   readonly status: number
@@ -56,4 +61,15 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
 /** 探活检查：获取后端服务状态、APScheduler 运行状态与时区版本。 */
 export function fetchHealth(): Promise<HealthResponse> {
   return apiRequest<HealthResponse>('/api/v1/health')
+}
+
+/** 获取总览大盘聚合数据（自动触发后端过期订阅续期校准）。 */
+export function fetchDashboardSummary(): Promise<DashboardSummaryResponse> {
+  return apiRequest<DashboardSummaryResponse>('/api/v1/dashboard/summary')
+}
+
+/** 一键注入演示数据集（force=true 时允许向非空库追加）。 */
+export function seedDemoData(force = false): Promise<DemoSeedResponse> {
+  const query = force ? '?force=true' : ''
+  return apiRequest<DemoSeedResponse>(`/api/v1/demo/seed${query}`, { method: 'POST' })
 }

@@ -1,3 +1,6 @@
+/**
+ * 与后端 Pydantic Schema 严格对齐的 TypeScript 接口定义（统一 snake_case）。
+ */
 export type ErrorCode =
   | 'SSRF_BLOCKED'
   | 'AI_NOT_CONFIGURED'
@@ -43,4 +46,116 @@ export interface NavBadges {
   active_subscriptions: number
   warning_probes: number
   pending_inbox: number
+}
+
+export type CurrencyCode = 'CNY' | 'USD' | 'EUR' | 'HKD' | 'JPY' | 'GBP'
+export type BillingCycle = 'weekly' | 'monthly' | 'quarterly' | 'yearly'
+export type SubscriptionStatus = 'active' | 'paused' | 'cancelled'
+export type SubscriptionCategory =
+  | 'AI 工具'
+  | '云服务'
+  | '影音娱乐'
+  | '效率工具'
+  | '开发服务'
+  | '其他'
+
+export interface ServiceTemplateRead {
+  key: string
+  name: string
+  icon_code: string
+  category: SubscriptionCategory | string
+  default_amount: number
+  currency: CurrencyCode | string
+  billing_cycle: BillingCycle | string
+  cancel_guide: string
+  cancel_url: string
+  aliases: string[]
+}
+
+export interface SubscriptionRead {
+  id: number
+  name: string
+  icon_code: string
+  category: SubscriptionCategory | string
+  amount: number
+  currency: CurrencyCode | string
+  billing_cycle: BillingCycle | string
+  next_billing_date: string
+  is_trial: boolean
+  status: SubscriptionStatus | string
+  cancel_guide: string
+  cancel_url: string
+  notes: string
+  template_key: string | null
+  days_left: number
+  equivalent_cny: number
+  monthly_cny: number
+  created_at: string
+  updated_at: string
+}
+
+export interface DashboardKpis {
+  monthly_spend_cny: number
+  yearly_spend_cny: number
+  pending_inbox_count: number
+  probes_healthy_count: number
+  probes_total_count: number
+}
+
+export interface DashboardFxRates {
+  CNY: number
+  USD: number
+  EUR: number
+  HKD: number
+  JPY: number
+  GBP: number
+  updated_at: string | null
+}
+
+export interface UpcomingSubscriptionItem {
+  id: number
+  name: string
+  icon_code: string
+  category: string
+  amount: number
+  currency: string
+  amount_cny: number
+  billing_cycle: BillingCycle | string
+  next_billing_date: string
+  days_left: number
+  is_trial: boolean
+}
+
+export interface AbnormalProbeItem {
+  id: number
+  name: string
+  probe_type: string
+  mode: string
+  last_status: string
+  last_value: number | null
+  threshold_value: number
+  currency: string
+  last_error: string | null
+}
+
+export interface CategoryBreakdownItem {
+  category: string
+  monthly_cny: number
+  percentage: number
+}
+
+export interface DashboardSummaryResponse {
+  badges: NavBadges
+  kpis: DashboardKpis
+  fx_rates: DashboardFxRates
+  upcoming_30d: UpcomingSubscriptionItem[]
+  abnormal_probes: AbnormalProbeItem[]
+  category_breakdown: CategoryBreakdownItem[]
+}
+
+export interface DemoSeedResponse {
+  seeded: boolean
+  subscriptions_added: number
+  pending_items_added: number
+  probes_added: number
 }

@@ -45,14 +45,14 @@
 - **✅ 准出门禁**：新增 `tests/test_subscription_rollover.py` 与 `tests/test_m1_api.py` 全部通过，`ruff check backend` 零告警
 - **🔖 本地提交**：`feat(m1.1): implement templates, offline FX, subscription rollover and dashboard API`
 
-### [ ] M1.2：前端动效/图表公共组件与总览大盘页
+### [x] M1.2：前端动效/图表公共组件与总览大盘页
 - **📖 必读锚点**：`engineering_spec.md` **§2.2**、**§5.1**、**§10.1–§10.2**；`prototype.html` **L123-L215**（翻页牌与电流边框 CSS）、**L440-L460**（`splitFlapHTML`）、**L558-L575**（`donutSVG`）、**L620-L770**（`renderDashboard`）
 - **📂 核心改动边界（前端，仅 5 个业务组件/页面）**：扩展 `types/api.ts` & `stores/appStore.ts`；新建 `components/common/SplitFlapText.vue`、`components/common/ElectricBorderCard.vue`、`components/common/EmptyStateCard.vue`、`components/charts/DonutChart.vue`；重写 `pages/DashboardPage.vue`
 - **🎯 防模糊关键红线**：
-  - [ ] `<SplitFlapText />` 逐字符拆分（`.` `,` `/` 空格走紧凑无底槽 `.flap-dot`），`:value` 更新时**仅对发生变化的字符位**触发 `480ms` 3D X 轴翻转与 `45ms` 错峰延迟，拒绝整串闪烁重渲染
-  - [ ] `<ElectricBorderCard />` 严格实现 `none / warn / danger / cyan` 四态 `conic-gradient` 旋转边框，**健康卡片严禁滥用电流边框**
-  - [ ] `<DonutChart />` 纯原生 SVG `<circle stroke-dasharray>` 实现，支持鼠标悬停扇区放大 `stroke-width` 并在圆心动态显示该分类名称与金额
-  - [ ] `DashboardPage.vue` 含首次无数据 `<EmptyStateCard />`（一键加载 Demo 按钮含 `409` 二次确认流 + 导入 CSV 入口）、4 张 KPI 翻页卡、30 天紧凑时间线（含具体日期与翻页倒计时）、分类支出环形图与异常探针速览卡
+  - [x] `<SplitFlapText />` 逐字符拆分（`.` `,` `/` 空格走紧凑无底槽 `.flap-dot`），`:value` 更新时**仅对发生变化的字符位**触发 `480ms` 3D X 轴翻转与 `45ms` 错峰延迟，拒绝整串闪烁重渲染
+  - [x] `<ElectricBorderCard />` 严格实现 `none / warn / danger / cyan` 四态 `conic-gradient` 旋转边框，**健康卡片严禁滥用电流边框**
+  - [x] `<DonutChart />` 纯原生 SVG `<circle stroke-dasharray>` 实现，支持鼠标悬停扇区放大 `stroke-width` 并在圆心动态显示该分类名称与金额
+  - [x] `DashboardPage.vue` 含首次无数据 `<EmptyStateCard />`（一键加载 Demo 按钮含 `409` 二次确认流 + 导入 CSV 入口）、4 张 KPI 翻页卡、30 天紧凑时间线（含具体日期与翻页倒计时）、分类支出环形图与异常探针速览卡
 - **✅ 准出门禁**：`cd frontend && npm run build` 零报错，空态一键加载 Demo 后大盘翻页数字、环形图与侧边栏徽章实时点亮
 - **🔖 本地提交**：`feat(m1.2): build split-flap, electric border, donut chart and dashboard page`
 
