@@ -32,7 +32,7 @@
 
 ---
 
-## [ ] M1：订阅账单、退订模板库与总览大盘（共 3 个精密切片）
+## [x] M1：订阅账单、退订模板库与总览大盘（共 3 个精密切片）
 
 ### [x] M1.1：后端模板库、离线汇率、订阅滚动与大盘/种子 API
 - **📖 必读锚点**：`engineering_spec.md` **§4.2(表1/表7)**、**§5.1–§5.2**、**§5.5(demo/seed & reset)**、**§6–§7**、**§9.1**、**§11.2(第5条)**、**§12.4**
@@ -56,14 +56,14 @@
 - **✅ 准出门禁**：`cd frontend && npm run build` 零报错，空态一键加载 Demo 后大盘翻页数字、环形图与侧边栏徽章实时点亮
 - **🔖 本地提交**：`feat(m1.2): build split-flap, electric border, donut chart and dashboard page`
 
-### [ ] M1.3：前端滑出抽屉、模板新增弹窗与订阅账单管理页
+### [x] M1.3：前端滑出抽屉、模板新增弹窗与订阅账单管理页
 - **📖 必读锚点**：`engineering_spec.md` **§2.2(SubscriptionsPage / SubscriptionModal / CancelGuideDrawer)**、**§5.2**、**附录 D-03**；`prototype.html` **L371-L435**（抽屉与弹窗结构）、**L771-L820**（`renderSubscriptions`）、**L1192-L1235**（`openCancelDrawer`）、**L1325-L1346**（模板回填）
 - **📂 核心改动边界（前端，仅 4 个组件/页面 + App 挂载）**：新建 `components/common/SlideDrawer.vue`、`components/modals/SubscriptionModal.vue`、`components/drawers/CancelGuideDrawer.vue`；重写 `pages/SubscriptionsPage.vue`；在 `App.vue` 挂载顶栏「新增订阅」弹窗事件；在 `DashboardPage.vue` 点击时间线项联动打开退订抽屉
 - **🎯 防模糊关键红线**：
-  - [ ] `<SlideDrawer />` 支持 `ESC` 键关闭、半透明毛玻璃遮罩点击关闭与滑入滑出过渡动画
-  - [ ] `SubscriptionModal.vue` 顶部渲染可横向/换行滚动的 18 个内置模板胶囊，点击自动回填名称、分类、币种、默认金额、`今天+周期` 真实日期与退订步骤；兼容新增与编辑双模式
-  - [ ] `CancelGuideDrawer.vue` 展示原币种与折合人民币成本、倒计时、分步关闭自动续费指引、安全外链跳转（仅放行 `http://` 或 `https://`），底部提供 **`[我已完成退订（标为已取消）]`** 止损归档按钮（调 `PATCH` 置 `status='cancelled'` 并同步刷新全局徽章）
-  - [ ] `SubscriptionsPage.vue` 实现关键字模糊搜索、分类筛选、计费周期筛选及三态筛选（默认 `active`，可切 `paused / cancelled / 全部`）
+  - [x] `<SlideDrawer />` 支持 `ESC` 键关闭、半透明毛玻璃遮罩点击关闭与滑入滑出过渡动画
+  - [x] `SubscriptionModal.vue` 顶部渲染可横向/换行滚动的 18 个内置模板胶囊，点击自动回填名称、分类、币种、默认金额、`今天+周期` 真实日期与退订步骤；兼容新增与编辑双模式
+  - [x] `CancelGuideDrawer.vue` 展示原币种与折合人民币成本、倒计时、分步关闭自动续费指引、安全外链跳转（仅放行 `http://` 或 `https://`），底部提供 **`[我已完成退订（标为已取消）]`** 止损归档按钮（调 `PATCH` 置 `status='cancelled'` 并同步刷新全局徽章）
+  - [x] `SubscriptionsPage.vue` 实现关键字模糊搜索、分类筛选、计费周期筛选及三态筛选（默认 `active`，可切 `paused / cancelled / 全部`）
 - **✅ 准出门禁**：`cd frontend && npm run build` 零报错，新增/编辑/筛选/退订归档全闭环验证通过
 - **🔖 本地提交**：`feat(m1.3): implement subscription management page, template modal and cancel guide drawer`（**M1 里程碑完成，可推送 `origin/main`**）
 
