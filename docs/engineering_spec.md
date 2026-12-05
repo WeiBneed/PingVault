@@ -805,35 +805,33 @@ M1 阶段开箱即内置以下 18 个模板（含标准分类、默认币种/周
 
 ## 十三、研发流程、原子提交与质量门禁规范（Engineering Workflow & DoD） `[已锁定]`
 
-借鉴一线科技大厂（Google Small CLs、字节/阿里前后端契约先行与 Trunk-Based Development）核心研发纪律，针对本单仓全栈（Monorepo）MVP 制定以下强制执行准则（任务拆解清单详见 `docs/task.md`）：
+借鉴一线科技大厂（Google Small CLs、字节/阿里前后端契约先行与 Trunk-Based Development）核心研发纪律，针对本单仓全栈（Monorepo）MVP 制定以下防退化强制准则（14 步精密切片与章节锚点清单详见 `docs/task.md`）：
 
-### 13.1 纵向切片与前后端双子步颗粒度（Small Atomic Steps）
-* **禁止跨层巨型单步编码**：保留 `M1 ～ M4` 四大业务纵向里程碑，严禁一次性在单次开发周期内混写上千行前后端代码。
-* **标准 A/B 双子步切分**：
-  1. **`Mx-A`（后端契约、业务逻辑与单测闭环）**：严格对齐本文档第四～九节完成 Service、Adapter、Pydantic Schema 与 FastAPI 路由，补齐对应 `pytest` 单元与集成测试，确保接口契约与边界条件 100% 稳固后先行提交。
-  2. **`Mx-B`（前端类型对齐、组件与视图交互闭环）**：严格对齐 `Mx-A` 已验证的接口 Schema 扩展 `frontend/src/types/api.ts`，对照本文档第十节与 `docs/prototype.html` 完成公共动效/SVG 组件及页面视图，通过类型检查与生产构建后独立提交。
-  3. **`M4-C`（容器化与交付收口）**：在全量功能稳定后独立完成多阶段 `Dockerfile`、`docker-compose.yml`、`start.bat` 与 `README.md`，避免过早引入容器构建干扰日常迭代。
+### 13.1 精密切片颗粒度与章节精准锚定（Small CLs & Section Pinning）
+* **单步体量硬上限（防 AI 输出压缩模糊）**：保留 `M1 ～ M4` 四大业务纵向里程碑，内部按天然模块边界切分为 **14 个高内聚原子子步（`M1.1 ～ M4.4`）**。每个子步核心改动严格控制在 **3 ～ 5 个业务文件（约 300 ～ 600 行代码）**，严禁单步混写跨层巨量文件导致后半程细节丢失或测试简化。
+* **章节精准锚定（Section Pinning）**：执行任一子步前，必须按 `docs/task.md` 标注的精确章节号（如 `engineering_spec.md §5.2 / §9.1`）与原型行号区间（如 `prototype.html L620-L770`）定向精读契约与样式参数，严禁凭泛读印象盲写。
+* **分层推进顺序**：同一里程碑内严格遵循 **「协议/算法底座 -> 服务与 REST API（`pytest` 锁定契约）-> 公共动效/SVG 组件 -> 业务页面与交互闭环」** 的单向推进顺序。
 
 ### 13.2 主干开发与 Conventional Commits 提交规范
-* **主干绿灯原则（Green Mainline）**：统一在 `main` 主干推进原子提交，任何未通过下方 13.3 质量门禁的半成品代码严禁执行 `git commit`。
+* **主干绿灯与提交节奏（Green Mainline）**：统一在 `main` 主干推进。每完成 1 个原子子步（`Mx.y`）并通过 13.3 门禁后，立即执行**本地 `git commit` 存档**（确保回滚颗粒度精确到单模块）；每完成 1 个大里程碑（`M1 / M2 / M3 / M4`）可统一执行 `git push` 同步远端。
 * **约定式提交格式（Conventional Commits）**：
   * 格式：`<type>(<scope>): <imperative summary>`
   * 标准 `type`：`feat`（新功能）、`fix`（缺陷修复）、`refactor`（重构）、`test`（测试补强）、`docs`（文档）、`chore`（构建/容器/杂项）。
-  * 标准 `scope`：`m0`、`m1-api`、`m1-ui`、`m2-api`、`m2-ui`、`m3-api`、`m3-ui`、`m4-api`、`m4-ui`、`release`。
+  * 标准 `scope`：`m0`、`m1.1`、`m1.2`、`m1.3`、`m2.1`、`m2.2`、`m2.3`、`m3.1`、`m3.2`、`m3.3`、`m3.4`、`m4.1`、`m4.2`、`m4.3`、`m4.4`。
 * **安全防泄密红线**：每次 `git add` 前必须核验 `git status`，严禁将 `.env`、`data/*`（`!data/.gitkeep` 除外，严防泄露 `.master_key` 与 `subradar.db`）、`node_modules/`、`frontend/dist/`、`.venv/` 纳入版本库。
 
 ### 13.3 子步准出标准（Definition of Done, DoD）
 * **通用代码可审阅性规范（Code Reviewability）**：
   * **模块与组件头注释**：所有核心 Python 模块、ORM 模型与前端核心库/复合组件顶部需附带一句话中文职责说明，交代其在分层架构中的定位。
   * **重要函数与边界注释**：关键业务函数、算法逻辑（如月末安全滚动、CSV 周期评分、暴涨双重止损、冷却去重）及安全/测试隔离设计（如惰性连接池、SSRF 豁免边界、密文前缀与外键级联）必须编写简明中文注释说明“为什么这样做”及核心边界条件；严禁堆砌逐行复述语法的无意义废话注释。
-* **后端子步（`Mx-A`）准出门禁**：
+* **后端子步准出门禁**：
   1. 静态检查：`ruff check backend` 零告警；
   2. 自动化测试：`pytest backend/tests` 全绿（新增外部 HTTP/SMTP/AI 调用的测试必须使用 Mock/Fixture 隔离，严禁单测依赖真实外网或污染仓库 `data/` 目录）；
   3. 数据库迁移（如有模型变更）：`alembic upgrade head` 零报错。
-* **前端子步（`Mx-B`）准出门禁**：
+* **前端子步准出门禁**：
   1. 严格类型检查：`npm run typecheck`（`vue-tsc --noEmit`，`strict: true`）零报错；
   2. 生产打包校验：`npm run build` 零报错，且 `index.html` 与组件中零外部 CDN 运行时依赖；
-  3. 视觉与交互还原：对照 `docs/prototype.html` 核验毛玻璃层级、翻页数字错峰动画、电流边框克制使用规则、空状态与错误码行内提示。
+  3. 视觉与交互还原：严格核对 `docs/prototype.html` 对应行段的毛玻璃参数、翻页数字错峰动画、电流边框克制使用规则、空状态与错误码行内提示。
 
 ---
 
