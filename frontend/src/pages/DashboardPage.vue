@@ -11,11 +11,12 @@ import DonutChart, { type DonutItem } from '@/components/charts/DonutChart.vue'
 import ElectricBorderCard from '@/components/common/ElectricBorderCard.vue'
 import EmptyStateCard from '@/components/common/EmptyStateCard.vue'
 import SplitFlapText from '@/components/common/SplitFlapText.vue'
-import { ApiClientError, fetchDashboardSummary, seedDemoData } from '@/lib/api'
+import CancelGuideDrawer from '@/components/drawers/CancelGuideDrawer.vue'
+import { ApiClientError, fetchDashboardSummary, fetchSubscriptions, seedDemoData } from '@/lib/api'
 import { formatCurrency } from '@/lib/format'
 import { useAppStore } from '@/stores/appStore'
 import { useToastStore } from '@/stores/toastStore'
-import type { DashboardSummaryResponse } from '@/types/api'
+import type { DashboardSummaryResponse, SubscriptionRead } from '@/types/api'
 
 const router = useRouter()
 const appStore = useAppStore()
@@ -25,6 +26,8 @@ const summary = ref<DashboardSummaryResponse | null>(null)
 const loading = ref<boolean>(true)
 const seeding = ref<boolean>(false)
 const loadError = ref<string | null>(null)
+const drawerOpen = ref<boolean>(false)
+const drawerSub = ref<SubscriptionRead | null>(null)
 
 const isEmptyState = computed(() => {
   if (!summary.value) return false
@@ -94,6 +97,21 @@ function cycleLabel(cycle: string): string {
     default:
       return '每月续费'
   }
+}
+
+async function openTimelineDrawer(subId: number): Promise<void> {
+  try {
+    const list = await fetchSubscriptions({ status: 'active' })
+    const found = list.find((item) => item.id === subId)
+    if (found) {
+      drawerSub.value = found
+      drawerOpen.value = true
+      return
+    }
+  } catch {
+    // 忽略异常回退跳转
+  }
+  void router.push('/subscriptions')
 }
 
 onMounted(() => {
@@ -275,7 +293,7 @@ onMounted(() => {
                     ? ''
                     : 'border border-white/8 bg-white/[0.03] hover:bg-white/[0.07]'
                 "
-                @click="router.push('/subscriptions')"
+                @click="openTimelineDrawer(item.id)"
               >
                 <div class="flex items-center gap-3.5 min-w-0">
                   <div
@@ -394,6 +412,14 @@ onMounted(() => {
           </div>
         </div>
       </div>
+
+      <CancelGuideDrawer
+        :open="drawerOpen"
+        :subscription="drawerSub"
+        @close="drawerOpen = false"
+        @edit="router.push('/subscriptions')"
+        @cancelled="loadDashboard()"
+      />
     </template>
   </div>
 </template>

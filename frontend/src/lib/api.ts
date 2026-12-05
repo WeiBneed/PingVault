@@ -8,6 +8,8 @@ import type {
   DashboardSummaryResponse,
   DemoSeedResponse,
   HealthResponse,
+  ServiceTemplateRead,
+  SubscriptionRead,
 } from '@/types/api'
 
 export class ApiClientError extends Error {
@@ -72,4 +74,69 @@ export function fetchDashboardSummary(): Promise<DashboardSummaryResponse> {
 export function seedDemoData(force = false): Promise<DemoSeedResponse> {
   const query = force ? '?force=true' : ''
   return apiRequest<DemoSeedResponse>(`/api/v1/demo/seed${query}`, { method: 'POST' })
+}
+
+/** 获取内置 18 个高频服务退订模板。 */
+export function fetchTemplates(): Promise<ServiceTemplateRead[]> {
+  return apiRequest<ServiceTemplateRead[]>('/api/v1/templates')
+}
+
+export interface SubscriptionQueryParams {
+  category?: string
+  billing_cycle?: string
+  status?: string
+  q?: string
+}
+
+/** 查询订阅列表（支持分类、周期、三态 status 与关键字模糊搜索）。 */
+export function fetchSubscriptions(params: SubscriptionQueryParams = {}): Promise<SubscriptionRead[]> {
+  const sp = new URLSearchParams()
+  if (params.category) sp.set('category', params.category)
+  if (params.billing_cycle) sp.set('billing_cycle', params.billing_cycle)
+  if (params.status) sp.set('status', params.status)
+  if (params.q) sp.set('q', params.q)
+  const qs = sp.toString()
+  return apiRequest<SubscriptionRead[]>(`/api/v1/subscriptions${qs ? `?${qs}` : ''}`)
+}
+
+export interface SubscriptionPayload {
+  name: string
+  icon_code?: string
+  category: string
+  amount: number
+  currency: string
+  billing_cycle: string
+  next_billing_date: string
+  is_trial: boolean
+  status?: string
+  cancel_guide?: string
+  cancel_url?: string
+  notes?: string
+  template_key?: string | null
+}
+
+/** 新建正式订阅。 */
+export function createSubscription(payload: SubscriptionPayload): Promise<SubscriptionRead> {
+  return apiRequest<SubscriptionRead>('/api/v1/subscriptions', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+/** 部分更新订阅（含编辑字段与「我已完成退订」置 status='cancelled'）。 */
+export function updateSubscription(
+  id: number,
+  payload: Partial<SubscriptionPayload>,
+): Promise<SubscriptionRead> {
+  return apiRequest<SubscriptionRead>(`/api/v1/subscriptions/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+}
+
+/** 物理删除订阅记录。 */
+export function deleteSubscription(id: number): Promise<{ deleted: boolean; id: number }> {
+  return apiRequest<{ deleted: boolean; id: number }>(`/api/v1/subscriptions/${id}`, {
+    method: 'DELETE',
+  })
 }
