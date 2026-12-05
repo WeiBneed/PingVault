@@ -25,6 +25,13 @@ export const useAppStore = defineStore('app', () => {
   const healthChecking = ref<boolean>(false)
   const healthError = ref<string | null>(null)
 
+  /** 同步更新侧边栏全局计数徽章。 */
+  function setBadges(next: NavBadges): void {
+    badges.active_subscriptions = next.active_subscriptions
+    badges.warning_probes = next.warning_probes
+    badges.pending_inbox = next.pending_inbox
+  }
+
   /** 调用 /api/v1/health 校验前后端连通性与调度器存活状态。 */
   async function checkHealth(): Promise<void> {
     healthChecking.value = true
@@ -46,6 +53,7 @@ export const useAppStore = defineStore('app', () => {
     health,
     healthChecking,
     healthError,
+    setBadges,
     checkHealth,
   }
 })
