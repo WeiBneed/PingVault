@@ -69,7 +69,7 @@
 
 ---
 
-## [ ] M2：微信/支付宝 CSV 解析、截图 AI 识别与待确认审核台（共 3 个精密切片）
+## [x] M2：微信/支付宝 CSV 解析、截图 AI 识别与待确认审核台（共 3 个精密切片）
 
 ### [x] M2.1：后端微信/支付宝双编码 CSV 解析与周期挖掘算法引擎
 - **📖 必读锚点**：`engineering_spec.md` **§3(csv_import)**、**§9.2(第1阶段)**、**§11.2(第3条 `test_csv_import.py`)**、**§12.2**
@@ -91,13 +91,13 @@
 - **✅ 准出门禁**：新增 `tests/test_m2_vision_and_inbox.py`（覆盖 AI 未配置/围栏剥离/脏数据容错 Mock、上传幂等、合并更新 vs `save_as_new`、批量跳过缺失日期）全绿，`ruff check backend` 零告警
 - **🔖 本地提交**：`feat(m2.2): implement vision import, AI settings endpoints and inbox deduplication API`
 
-### [ ] M2.3：前端图片压缩、拖拽/粘贴上传弹窗与待确认审核台
+### [x] M2.3：前端图片压缩、拖拽/粘贴上传弹窗与待确认审核台
 - **📖 必读锚点**：`engineering_spec.md` **§2.2(ImportUploadModal / InboxPage)**、**§5.3**、**§7.2**；`prototype.html` **L943-L1006**（`renderInbox`）、**L1237-L1286**（审批与导入交互）
 - **📂 核心改动边界（前端，仅 3 个核心文件 + 全局挂载）**：新建 `lib/imageCompress.ts`、`components/modals/ImportUploadModal.vue`；重写 `pages/InboxPage.vue`；在 `App.vue` 联通顶栏「导入 CSV / 截图识别」按钮与大盘空态导入按钮
 - **🎯 防模糊关键红线**：
-  - [ ] `imageCompress.ts`：上传截图前经前端 Canvas 等比缩放（长边 `≤ 2048px`），控制体积并校检上限（CSV `≤20MB`、图片 `≤10MB`）
-  - [ ] `ImportUploadModal.vue`：支持文件拖拽、点击选文件及弹窗打开期间 `window` 级 **`Ctrl+V` 直接粘贴剪贴板截图**；当 `mode==='screenshot'` 且未配 AI Key 时渲染友好引导卡一键跳转 `/settings`；导入成功弹 Toast 并跳转 `/inbox`
-  - [ ] `InboxPage.vue`：顶部来源筛选 Tab（`全部 / CSV 周期发现 / 截图 AI 识别`）与「一键确认完整项」；每张草稿卡片支持行内编辑服务名、分类、金额、币种、周期、真实 Date Picker；**缺失日期或 `confidence < 80` 字段强制琥珀色高亮边框**；`is_duplicate` 展示原价 vs 新价对比条及「更新原订阅（默认）/ 另存为独立新订阅」切换；审批后同步刷新侧栏徽章与大盘翻页数
+  - [x] `imageCompress.ts`：上传截图前经前端 Canvas 等比缩放（长边 `≤ 2048px`），控制体积并校检上限（CSV `≤20MB`、图片 `≤10MB`）
+  - [x] `ImportUploadModal.vue`：支持文件拖拽、点击选文件及弹窗打开期间 `window` 级 **`Ctrl+V` 直接粘贴剪贴板截图**；当 `mode==='screenshot'` 且未配 AI Key 时渲染友好引导卡一键跳转 `/settings`；导入成功弹 Toast 并跳转 `/inbox`
+  - [x] `InboxPage.vue`：顶部来源筛选 Tab（`全部 / CSV 周期发现 / 截图 AI 识别`）与「一键确认完整项」；每张草稿卡片支持行内编辑服务名、分类、金额、币种、周期、真实 Date Picker；**缺失日期或 `confidence < 80` 字段强制琥珀色高亮边框**；`is_duplicate` 展示原价 vs 新价对比条及「更新原订阅（默认）/ 另存为独立新订阅」切换；审批后同步刷新侧栏徽章与大盘翻页数
 - **✅ 准出门禁**：`cd frontend && npm run build` 零报错，CSV 上传、剪贴板粘贴与收件箱行内编辑确认全链路通过
 - **🔖 本地提交**：`feat(m2.3): build drag/paste import modal with canvas compression and inbox review page`（**M2 里程碑完成，可推送 `origin/main`**）
 

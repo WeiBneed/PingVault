@@ -5,10 +5,17 @@
  */
 import type {
   ApiErrorEnvelope,
+  CsvImportResponse,
   DashboardSummaryResponse,
   DemoSeedResponse,
   HealthResponse,
+  InboxConfirmAllResponse,
+  InboxConfirmPayload,
+  InboxConfirmResponse,
+  PendingItemRead,
+  ScreenshotImportResponse,
   ServiceTemplateRead,
+  SettingsRead,
   SubscriptionRead,
 } from '@/types/api'
 
@@ -138,5 +145,61 @@ export function updateSubscription(
 export function deleteSubscription(id: number): Promise<{ deleted: boolean; id: number }> {
   return apiRequest<{ deleted: boolean; id: number }>(`/api/v1/subscriptions/${id}`, {
     method: 'DELETE',
+  })
+}
+
+/** 获取系统全局配置（用于判断 AI 视觉模型是否已配置及水合外观设置）。 */
+export function fetchSettings(): Promise<SettingsRead> {
+  return apiRequest<SettingsRead>('/api/v1/settings')
+}
+
+/** 上传微信或支付宝 CSV 账单进行周期订阅挖掘。 */
+export function uploadCsvImport(file: File): Promise<CsvImportResponse> {
+  const formData = new FormData()
+  formData.append('file', file)
+  return apiRequest<CsvImportResponse>('/api/v1/imports/csv', {
+    method: 'POST',
+    body: formData,
+  })
+}
+
+/** 上传订阅列表或电子收据截图进行 AI 视觉提取。 */
+export function uploadScreenshotImport(file: File): Promise<ScreenshotImportResponse> {
+  const formData = new FormData()
+  formData.append('file', file)
+  return apiRequest<ScreenshotImportResponse>('/api/v1/imports/screenshot', {
+    method: 'POST',
+    body: formData,
+  })
+}
+
+/** 查询待确认导入收件箱草稿列表。 */
+export function fetchInboxItems(sourceType?: 'csv' | 'screenshot'): Promise<PendingItemRead[]> {
+  const qs = sourceType ? `?source_type=${encodeURIComponent(sourceType)}` : ''
+  return apiRequest<PendingItemRead[]>(`/api/v1/inbox${qs}`)
+}
+
+/** 确认单条收件箱草稿入库（合并更新原订阅或另存为新订阅）。 */
+export function confirmInboxItem(
+  id: number,
+  payload: InboxConfirmPayload,
+): Promise<InboxConfirmResponse> {
+  return apiRequest<InboxConfirmResponse>(`/api/v1/inbox/${id}/confirm`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+/** 忽略单条收件箱草稿。 */
+export function ignoreInboxItem(id: number): Promise<{ ignored: boolean; id: number }> {
+  return apiRequest<{ ignored: boolean; id: number }>(`/api/v1/inbox/${id}/ignore`, {
+    method: 'POST',
+  })
+}
+
+/** 一键批量确认所有已具备下次扣费日期的待确认草稿。 */
+export function confirmAllInboxItems(): Promise<InboxConfirmAllResponse> {
+  return apiRequest<InboxConfirmAllResponse>('/api/v1/inbox/confirm-all', {
+    method: 'POST',
   })
 }
