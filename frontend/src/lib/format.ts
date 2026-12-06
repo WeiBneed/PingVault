@@ -39,3 +39,20 @@ export function calcDaysLeft(nextBillingDate: string, now: Date = new Date()): n
   const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
   return Math.round((targetMidnight - todayMidnight) / 86_400_000)
 }
+
+/** 将后端 ISO-8601 时间戳格式化为简洁的相对或本机时间（如 "刚刚"、"12 分钟前"、"12-06 14:30"）。 */
+export function formatRelativeCheckedAt(isoString: string | null | undefined, now: Date = new Date()): string {
+  if (!isoString) return '尚未检测'
+  const ts = Date.parse(isoString)
+  if (Number.isNaN(ts)) return '尚未检测'
+  const diffSec = Math.max(0, Math.floor((now.getTime() - ts) / 1000))
+  if (diffSec < 45) return '刚刚'
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)} 分钟前`
+  if (diffSec < 86_400) return `${Math.floor(diffSec / 3600)} 小时前`
+  const dt = new Date(ts)
+  const m = String(dt.getMonth() + 1).padStart(2, '0')
+  const d = String(dt.getDate()).padStart(2, '0')
+  const hh = String(dt.getHours()).padStart(2, '0')
+  const mm = String(dt.getMinutes()).padStart(2, '0')
+  return `${m}-${d} ${hh}:${mm}`
+}
