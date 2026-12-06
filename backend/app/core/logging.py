@@ -9,9 +9,10 @@ from pathlib import Path
 
 from app.core.config import Settings, get_settings
 
-# 预编译敏感信息匹配正则：覆盖 API Key、钉钉 SEC 加签密钥、飞书/钉钉 Webhook 令牌与 JSON 密码字段
+# 预编译敏感信息匹配正则：覆盖 API Key（排除无秘密后缀的 sk-admin- / sk-ant-admin 纯类型前缀提示词）、
+# 钉钉 SEC 加签密钥、飞书/钉钉 Webhook 令牌与 JSON 密码字段
 _SENSITIVE_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
-    (re.compile(r"sk-[A-Za-z0-9_-]{8,}"), "[REDACTED]"),
+    (re.compile(r"sk-(?!(?:ant-)?admin(?:-)?(?![A-Za-z0-9_-]))[A-Za-z0-9_-]{8,}"), "[REDACTED]"),
     (re.compile(r"SEC[A-Za-z0-9]{10,}"), "[REDACTED]"),
     (re.compile(r"hook/[A-Za-z0-9_-]{10,}"), "hook/[REDACTED]"),
     (re.compile(r'("password"\s*:\s*")[^"]+(")'), r"\1[REDACTED]\2"),
