@@ -105,14 +105,14 @@
 
 ## [ ] M3：资产探针（Mode A/B & RDAP/TLS）、暴涨止损与详情抽屉（共 4 个精密切片）
 
-### [ ] M3.1：后端八类资产探针适配器池与协议解析层
+### [x] M3.1：后端八类资产探针适配器池与协议解析层
 - **📖 必读锚点**：`engineering_spec.md` **§3(probes/*)**、**§11.2(第2条)**、**§12.1（八类探针协议对接总表）**、**附录 D-01**
 - **📂 核心改动边界（纯适配器协议层，5 个实现文件 + 1 个测试文件）**：`services/probes/__init__.py`、`services/probes/base.py`、`services/probes/registry.py`、`services/probes/mode_a_adapters.py`、`services/probes/mode_b_adapters.py`、`services/probes/infra_adapters.py`、`tests/test_probe_adapters.py`
 - **🎯 防模糊关键红线**：
-  - [ ] 所有外部请求前统一强制调用 `validate_target_ssrf()`（禁止内网/回环/元数据地址），`httpx.AsyncClient(follow_redirects=False, timeout=10.0)`
-  - [ ] **Mode A 四家**：`deepseek`（解析 `CNY` 优先并把 `topped_up_balance / granted_balance` 存入 `meta`）、`openrouter`（`total_credits - total_usage`）、`siliconflow`（默认 `api.siliconflow.cn`，支持 `target` 覆盖国际站并经 SSRF 校验，记录 `chargeBalance / giftBalance`）、`oneapi`（未填 `oneapi_user_id` 走 `/v1/dashboard/billing/*`；已填则带 `New-Api-User` 调 `/api/user/self` 换算真实配额）
-  - [ ] **Mode B 两家**：`openai`（`/v1/organization/costs` 当月累加，403 明确提示需 `sk-admin-` 组织 Key）、`anthropic`（`/v1/organizations/cost_report` 美分转美元累加，401/403 明确提示需 `sk-ant-admin` Key）
-  - [ ] **Infra 两类**：`rdap`（剥离协议路径提取注册根域名 + IANA `dns.json` 本地缓存/离线兜底路由计算到期剩余天数）、`ssl`（原生 `asyncio.open_connection` + `SSLContext(CERT_NONE)` 读取二进制 DER 证书并用 `cryptography.x509` 解析 `not_valid_after_utc` 与 `issuer`——**即使证书已过期或自签名也必须精确算出负天数如 `-3` 并标 `error`，绝不能因握手异常丢失过期天数！**）
+  - [x] 所有外部请求前统一强制调用 `validate_target_ssrf()`（禁止内网/回环/元数据地址），`httpx.AsyncClient(follow_redirects=False, timeout=10.0)`
+  - [x] **Mode A 四家**：`deepseek`（解析 `CNY` 优先并把 `topped_up_balance / granted_balance` 存入 `meta`）、`openrouter`（`total_credits - total_usage`）、`siliconflow`（默认 `api.siliconflow.cn`，支持 `target` 覆盖国际站并经 SSRF 校验，记录 `chargeBalance / giftBalance`）、`oneapi`（未填 `oneapi_user_id` 走 `/v1/dashboard/billing/*`；已填则带 `New-Api-User` 调 `/api/user/self` 换算真实配额）
+  - [x] **Mode B 两家**：`openai`（`/v1/organization/costs` 当月累加，403 明确提示需 `sk-admin-` 组织 Key）、`anthropic`（`/v1/organizations/cost_report` 美分转美元累加，401/403 明确提示需 `sk-ant-admin` Key）
+  - [x] **Infra 两类**：`rdap`（剥离协议路径提取注册根域名 + IANA `dns.json` 本地缓存/离线兜底路由计算到期剩余天数）、`ssl`（原生 `asyncio.open_connection` + `SSLContext(CERT_NONE)` 读取二进制 DER 证书并用 `cryptography.x509` 解析 `not_valid_after_utc` 与 `issuer`——**即使证书已过期或自签名也必须精确算出负天数如 `-3` 并标 `error`，绝不能因握手异常丢失过期天数！**）
 - **✅ 准出门禁**：`tests/test_probe_adapters.py`（8 类探针完整报文 Mock 解析、OneAPI 双模式、过期负天数 TLS 证书、SSRF 拦截 `127.0.0.1`）全绿，`ruff check backend` 零告警
 - **🔖 本地提交**：`feat(m3.1): implement 8 Mode A/B and RDAP/TLS probe adapters with SSRF protection`
 
