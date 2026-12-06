@@ -126,13 +126,13 @@
 - **✅ 准出门禁**：新增 `tests/test_spike_detector.py` 与 `tests/test_m3_probes_api.py`（覆盖充值/跨月/冷启动底噪、失败保留 `last_value`、防重入锁、密文不泄露）全绿，`ruff check backend` 零告警
 - **🔖 本地提交**：`feat(m3.2): add spike guard detector, probe orchestration service and REST endpoints`
 
-### [ ] M3.3：前端微缩折线、资产探针监控台与动态探针表单弹窗
+### [x] M3.3：前端微缩折线、资产探针监控台与动态探针表单弹窗
 - **📖 必读锚点**：`engineering_spec.md` **§2.2(ProbeModal)**、**§5.4**、**§7.2(`SSRF_BLOCKED`)**、**§10.2**、**附录 D-04**；`prototype.html` **L547-L557**（`sparklineSVG`）、**L821-L942**（`renderProbes`）
 - **📂 核心改动边界（前端，仅 3 个组件/页面）**：新建 `components/charts/SparklineChart.vue`、`components/modals/ProbeModal.vue`；重写 `pages/ProbesPage.vue`
 - **🎯 防模糊关键红线**：
-  - [ ] `<SparklineChart />`：`104×32` 视口轻量 SVG 面积折线，采样点 `< 2` 时渲染平缓虚线占位
-  - [ ] `ProbesPage.vue`：顶部 4 个分类 Tab（`全部 / 余额直查 Mode A / 消耗量账单 Mode B / 域名与 SSL`）+ 右上角常驻 `⚠ 部分厂商仅支持查消耗量` 悬浮说明气泡 + 「全部立即检测」与「新增探针」按钮；每张探针卡展示翻页数值、Mode B 月度预算进度条、20 格心跳色块条与微缩折线；探测中激活 `cyan` 扫描电流边框，预警/故障激活 `warn / danger` 电流边框
-  - [ ] `ProbeModal.vue`：按 `probe_type` 动态切换表单字段（Mode A 填 Key/低额线/暴涨上限，`oneapi` 额外展示站点 URL 与可选 `User ID`，`siliconflow` 支持可选国际站 URL；Mode B 提示 Admin Key 并填月度预算/告警线/暴涨上限；`rdap/ssl` 免 Key 填域名并默认预填全局 14 天阈值）；编辑时 Key 留空提示“留空保持原密钥不变”；**若后端返回 `400 SSRF_BLOCKED`，在目标 URL/域名输入框正下方常驻标红显示错误原因**
+  - [x] `<SparklineChart />`：`104×32` 视口轻量 SVG 面积折线，采样点 `< 2` 时渲染平缓虚线占位
+  - [x] `ProbesPage.vue`：顶部 4 个分类 Tab（`全部 / 余额直查 Mode A / 消耗量账单 Mode B / 域名与 SSL`）+ 右上角常驻 `⚠ 部分厂商仅支持查消耗量` 悬浮说明气泡 + 「全部立即检测」与「新增探针」按钮；每张探针卡展示翻页数值、Mode B 月度预算进度条、20 格心跳色块条与微缩折线；探测中激活 `cyan` 扫描电流边框，预警/故障激活 `warn / danger` 电流边框
+  - [x] `ProbeModal.vue`：按 `probe_type` 动态切换表单字段（Mode A 填 Key/低额线/暴涨上限，`oneapi` 额外展示站点 URL 与可选 `User ID`，`siliconflow` 支持可选国际站 URL；Mode B 提示 Admin Key 并填月度预算/告警线/暴涨上限；`rdap/ssl` 免 Key 填域名并默认预填全局 14 天阈值）；编辑时 Key 留空提示“留空保持原密钥不变”；**若后端返回 `400 SSRF_BLOCKED`，在目标 URL/域名输入框正下方常驻标红显示错误原因**
 - **✅ 准出门禁**：`cd frontend && npm run build` 零报错，探针分类切换、增删改、单条/批量检测电流态与 SSRF 行内标红验证通过
 - **🔖 本地提交**：`feat(m3.3): build sparkline chart, probes dashboard and dynamic probe modal`
 

@@ -21,6 +21,8 @@ export const useAppStore = defineStore('app', () => {
   })
 
   const aiConfigured = ref<boolean>(false)
+  const defaultInfraRemindDays = ref<number>(14)
+  const defaultSpikeMultiplier = ref<number>(3.0)
   const health = ref<HealthResponse | null>(null)
   const healthChecking = ref<boolean>(false)
   const healthError = ref<string | null>(null)
@@ -46,11 +48,13 @@ export const useAppStore = defineStore('app', () => {
     }
   }
 
-  /** 拉取系统设置以同步 AI 是否已配置及持久化深海外观参数。 */
+  /** 拉取系统设置以同步 AI 是否已配置、全局默认预警初值及持久化深海外观参数。 */
   async function loadSettings(): Promise<void> {
     try {
       const s = await fetchSettings()
       aiConfigured.value = s.ai_configured
+      defaultInfraRemindDays.value = s.default_infra_remind_days || 14
+      defaultSpikeMultiplier.value = s.default_spike_multiplier || 3.0
       appearance.bg_mode = s.appearance.bg_mode
       appearance.custom_bg_url = s.appearance.custom_bg_url
       appearance.brightness = s.appearance.brightness
@@ -87,6 +91,8 @@ export const useAppStore = defineStore('app', () => {
     badges,
     appearance,
     aiConfigured,
+    defaultInfraRemindDays,
+    defaultSpikeMultiplier,
     health,
     healthChecking,
     healthError,

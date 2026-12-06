@@ -230,3 +230,111 @@ export interface SettingsRead {
   default_spike_multiplier: number
   appearance: AppearanceConfig
 }
+
+export type ProbeType =
+  | 'deepseek'
+  | 'openrouter'
+  | 'siliconflow'
+  | 'oneapi'
+  | 'openai'
+  | 'anthropic'
+  | 'rdap'
+  | 'ssl'
+
+export type ProbeMode = 'balance' | 'usage' | 'infra'
+export type ProbeStatus = 'pending' | 'ok' | 'warning' | 'error'
+export type ProbeCurrency = 'CNY' | 'USD' | 'DAYS'
+
+export interface ProbeHeartbeatItem {
+  status: ProbeStatus | string
+  checked_at: string
+  value: number | null
+}
+
+export interface ProbeTrendPoint {
+  checked_at: string
+  value: number
+  delta_cost: number | null
+}
+
+export interface ProbeHistoryLogItem {
+  id: number
+  status: ProbeStatus | string
+  value: number | null
+  delta_cost: number | null
+  is_recharged: boolean
+  latency_ms: number
+  error_message: string | null
+  checked_at: string
+}
+
+export interface ProbeRead {
+  id: number
+  name: string
+  probe_type: ProbeType | string
+  mode: ProbeMode | string
+  target: string
+  secret_mask: string
+  has_secret: boolean
+  currency: ProbeCurrency | string
+  balance_type: 'official' | 'usage_only' | 'expiry_days' | string
+  threshold_value: number
+  monthly_budget: number | null
+  hourly_spike_limit: number | null
+  spike_enabled: boolean
+  is_enabled: boolean
+  check_interval_min: number
+  last_status: ProbeStatus | string
+  last_value: number | null
+  last_error: string | null
+  consecutive_failures: number
+  meta: Record<string, unknown>
+  last_checked_at: string | null
+  created_at: string
+  updated_at: string
+  recent_heartbeats: ProbeHeartbeatItem[]
+  sparkline: number[]
+}
+
+export interface ProbeDetailRead extends ProbeRead {
+  trend_7d: ProbeTrendPoint[]
+  daily_avg_cost: number | null
+  estimated_days_left: number | null
+  history_logs: ProbeHistoryLogItem[]
+}
+
+export interface ProbeCreatePayload {
+  name: string
+  probe_type: ProbeType | string
+  target?: string
+  secret?: string | null
+  currency?: ProbeCurrency
+  threshold_value: number
+  monthly_budget?: number | null
+  hourly_spike_limit?: number | null
+  spike_enabled?: boolean
+  is_enabled?: boolean
+  check_interval_min?: number
+  ext_config?: Record<string, unknown>
+}
+
+export interface ProbeUpdatePayload {
+  name?: string
+  target?: string
+  secret?: string | null
+  currency?: ProbeCurrency
+  threshold_value?: number
+  monthly_budget?: number | null
+  hourly_spike_limit?: number | null
+  spike_enabled?: boolean
+  is_enabled?: boolean
+  check_interval_min?: number
+  ext_config?: Record<string, unknown>
+}
+
+export interface ProbeCheckAllResponse {
+  checked_count: number
+  ok_count: number
+  warning_count: number
+  error_count: number
+}

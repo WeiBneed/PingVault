@@ -13,6 +13,12 @@ import type {
   InboxConfirmPayload,
   InboxConfirmResponse,
   PendingItemRead,
+  ProbeCheckAllResponse,
+  ProbeCreatePayload,
+  ProbeDetailRead,
+  ProbeMode,
+  ProbeRead,
+  ProbeUpdatePayload,
   ScreenshotImportResponse,
   ServiceTemplateRead,
   SettingsRead,
@@ -200,6 +206,54 @@ export function ignoreInboxItem(id: number): Promise<{ ignored: boolean; id: num
 /** 一键批量确认所有已具备下次扣费日期的待确认草稿。 */
 export function confirmAllInboxItems(): Promise<InboxConfirmAllResponse> {
   return apiRequest<InboxConfirmAllResponse>('/api/v1/inbox/confirm-all', {
+    method: 'POST',
+  })
+}
+
+/** 查询资产探针列表（内联最近 20 次心跳与最近 8 点微缩折线）。 */
+export function fetchProbes(mode?: ProbeMode): Promise<ProbeRead[]> {
+  const qs = mode ? `?mode=${encodeURIComponent(mode)}` : ''
+  return apiRequest<ProbeRead[]>(`/api/v1/probes${qs}`)
+}
+
+/** 获取单条探针详情抽屉数据（7 天趋势曲线、日均消耗与最近 30 条日志）。 */
+export function fetchProbeDetail(id: number): Promise<ProbeDetailRead> {
+  return apiRequest<ProbeDetailRead>(`/api/v1/probes/${id}/detail`)
+}
+
+/** 创建资产探针并立即触发首次探测。 */
+export function createProbe(payload: ProbeCreatePayload): Promise<ProbeRead> {
+  return apiRequest<ProbeRead>('/api/v1/probes', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+/** 更新资产探针配置（secret 留空保留原加密凭证）。 */
+export function updateProbe(id: number, payload: ProbeUpdatePayload): Promise<ProbeRead> {
+  return apiRequest<ProbeRead>(`/api/v1/probes/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+}
+
+/** 删除探针并级联清理历史记录。 */
+export function deleteProbe(id: number): Promise<{ deleted: boolean; id: number }> {
+  return apiRequest<{ deleted: boolean; id: number }>(`/api/v1/probes/${id}`, {
+    method: 'DELETE',
+  })
+}
+
+/** 立即执行单条探针实时巡检。 */
+export function checkProbe(id: number): Promise<ProbeRead> {
+  return apiRequest<ProbeRead>(`/api/v1/probes/${id}/check`, {
+    method: 'POST',
+  })
+}
+
+/** 并发检测全部已启用探针。 */
+export function checkAllProbes(): Promise<ProbeCheckAllResponse> {
+  return apiRequest<ProbeCheckAllResponse>('/api/v1/probes/check-all', {
     method: 'POST',
   })
 }
