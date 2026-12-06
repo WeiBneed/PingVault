@@ -149,13 +149,13 @@
 
 ## [ ] M4：多渠道通知调度、设置中心、备份恢复与容器交付（共 4 个精密切片）
 
-### [ ] M4.1：后端飞书/钉钉加签/SMTP 通知适配器与冷却去重分发引擎
+### [x] M4.1：后端飞书/钉钉加签/SMTP 通知适配器与冷却去重分发引擎
 - **📖 必读锚点**：`engineering_spec.md` **§4.2(表5/表6)**、**§5.5(notifications)**、**§9.3–§9.4**、**§12.5（钉钉 `SEC` 加签计算细则）**
 - **📂 核心改动边界（后端）**：`services/notifications/__init__.py`、`services/notifications/base.py`、`services/notifications/feishu.py`、`services/notifications/dingtalk.py`、`services/notifications/smtp_email.py`、`services/notifications/alert_dispatcher.py`、`schemas/notification.py`、`api/v1/notifications.py`（同时将 `alert_dispatcher` 挂载进 `probe_service.py` 告警钩子）
 - **🎯 防模糊关键红线**：
-  - [ ] `feishu.py` 发送结构化富文本卡片；`dingtalk.py` 支持可选 `SEC...` 密钥 `HMAC-SHA256 + Base64 + quote_plus` 加签拼接 `&timestamp=&sign=`，正文固定带 `【SubRadar】` 前缀双兼容；`smtp_email.py` 走异步或线程池防阻塞事件循环；Webhook URL 发送前均经 SSRF 校验
-  - [ ] `alert_dispatcher.py` 严格实现精确 `event_key`（普通订阅 `[7,3]` 天、试用 `[3,1,0]` 天按 `sub:{id}:due_{d}d:{date}` 区分；探针低额/超支/临期默认 `24h` 冷却；`usage_spike` 固定 `critical` 且缩短为 `6h` 冷却）；**仅 `status == 'sent'` 计入冷却抑制，上次 `failed` 的渠道下次巡检不受冷却限制自动补发**
-  - [ ] 编辑通知渠道时敏感字段（`webhook_url / secret / password`）留空或传原掩码保留库内密文不覆盖；`POST /notifications/{id}/test` 发送连通性测试并返耗时或 `400 NOTIFICATION_SEND_FAILED`
+  - [x] `feishu.py` 发送结构化富文本卡片；`dingtalk.py` 支持可选 `SEC...` 密钥 `HMAC-SHA256 + Base64 + quote_plus` 加签拼接 `&timestamp=&sign=`，正文固定带 `【SubRadar】` 前缀双兼容；`smtp_email.py` 走异步或线程池防阻塞事件循环；Webhook URL 发送前均经 SSRF 校验
+  - [x] `alert_dispatcher.py` 严格实现精确 `event_key`（普通订阅 `[7,3]` 天、试用 `[3,1,0]` 天按 `sub:{id}:due_{d}d:{date}` 区分；探针低额/超支/临期默认 `24h` 冷却；`usage_spike` 固定 `critical` 且缩短为 `6h` 冷却）；**仅 `status == 'sent'` 计入冷却抑制，上次 `failed` 的渠道下次巡检不受冷却限制自动补发**
+  - [x] 编辑通知渠道时敏感字段（`webhook_url / secret / password`）留空或传原掩码保留库内密文不覆盖；`POST /notifications/{id}/test` 发送连通性测试并返耗时或 `400 NOTIFICATION_SEND_FAILED`
 - **✅ 准出门禁**：新增 `tests/test_m4_notifications.py`（钉钉加签向量核验、24h/6h 冷却抑制、`failed` 自动补发、订阅临期不同天数不误抑、密文不泄露）全绿，`ruff check backend` 零告警
 - **🔖 本地提交**：`feat(m4.1): add Feishu, DingTalk HMAC and SMTP adapters with cooldown alert dispatcher`
 
