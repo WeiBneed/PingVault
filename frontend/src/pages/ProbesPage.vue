@@ -21,6 +21,7 @@ import SparklineChart from '@/components/charts/SparklineChart.vue'
 import ElectricBorderCard from '@/components/common/ElectricBorderCard.vue'
 import EmptyStateCard from '@/components/common/EmptyStateCard.vue'
 import SplitFlapText from '@/components/common/SplitFlapText.vue'
+import ProbeDetailDrawer from '@/components/drawers/ProbeDetailDrawer.vue'
 import ProbeModal from '@/components/modals/ProbeModal.vue'
 import {
   ApiClientError,
@@ -64,6 +65,10 @@ const modalOpen = ref(false)
 const editingProbe = ref<ProbeRead | null>(null)
 const presetTarget = ref('')
 const presetType = ref<ProbeType>('deepseek')
+
+// 探针详情抽屉状态
+const detailDrawerOpen = ref(false)
+const selectedProbeId = ref<number | null>(null)
 
 // 原型同款快速添加域名 / SSL 探针栏（含行内 SSRF 标红反馈）
 const quickTarget = ref('')
@@ -118,8 +123,18 @@ function openCreateModal(type: ProbeType = 'deepseek', target = ''): void {
 }
 
 function openEditModal(probe: ProbeRead): void {
+  detailDrawerOpen.value = false
   editingProbe.value = probe
   modalOpen.value = true
+}
+
+function openDetailDrawer(probeId: number): void {
+  selectedProbeId.value = probeId
+  detailDrawerOpen.value = true
+}
+
+function handleDrawerDeleted(deletedId: number): void {
+  probes.value = probes.value.filter((p) => p.id !== deletedId)
 }
 
 async function handleModalSaved(saved: ProbeRead): Promise<void> {
@@ -498,7 +513,10 @@ onMounted(async () => {
         :variant="getCardBorderVariant(probe)"
         :class="getCardBorderVariant(probe) === 'none' ? 'glass-card-hover' : ''"
       >
-        <div class="p-6 space-y-5 h-full flex flex-col justify-between">
+        <div
+          class="cursor-pointer p-6 space-y-5 h-full flex flex-col justify-between"
+          @click="openDetailDrawer(probe.id)"
+        >
           <!-- Card Top Row: Name + Mode Badge + Status Pill -->
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
@@ -658,7 +676,10 @@ onMounted(async () => {
 
             <!-- Footer Actions -->
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 pt-1">
-              <span>上次巡检：{{ formatRelativeCheckedAt(probe.last_checked_at) }}</span>
+              <span>
+                上次巡检：{{ formatRelativeCheckedAt(probe.last_checked_at) }} ·
+                <span class="text-slate-300 underline decoration-white/25">点击看曲线详情</span>
+              </span>
               <div class="flex items-center gap-1.5">
                 <button
                   type="button"
@@ -699,6 +720,16 @@ onMounted(async () => {
       :preset-type="presetType"
       @close="modalOpen = false"
       @saved="handleModalSaved"
+    />
+
+    <!-- Slide-out 7-Day Trend & History Logs Drawer -->
+    <ProbeDetailDrawer
+      :open="detailDrawerOpen"
+      :probe-id="selectedProbeId"
+      @close="detailDrawerOpen = false"
+      @updated="replaceProbeInList"
+      @edit="openEditModal"
+      @deleted="handleDrawerDeleted"
     />
   </div>
 </template>
