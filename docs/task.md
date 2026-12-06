@@ -103,7 +103,7 @@
 
 ---
 
-## [ ] M3：资产探针（Mode A/B & RDAP/TLS）、暴涨止损与详情抽屉（共 4 个精密切片）
+## [x] M3：资产探针（Mode A/B & RDAP/TLS）、暴涨止损与详情抽屉（共 4 个精密切片）
 
 ### [x] M3.1：后端八类资产探针适配器池与协议解析层
 - **📖 必读锚点**：`engineering_spec.md` **§3(probes/*)**、**§11.2(第2条)**、**§12.1（八类探针协议对接总表）**、**附录 D-01**
@@ -136,12 +136,12 @@
 - **✅ 准出门禁**：`cd frontend && npm run build` 零报错，探针分类切换、增删改、单条/批量检测电流态与 SSRF 行内标红验证通过
 - **🔖 本地提交**：`feat(m3.3): build sparkline chart, probes dashboard and dynamic probe modal`
 
-### [ ] M3.4：前端 7 天阈值趋势大曲线与探针详情滑出抽屉
+### [x] M3.4：前端 7 天阈值趋势大曲线与探针详情滑出抽屉
 - **📖 必读锚点**：`engineering_spec.md` **§2.2(ProbeDetailDrawer)**、**§5.4(`/probes/{id}/detail`)**、**§10.2(`TrendLineChart`)**；`prototype.html` **L1060-L1191**（`detailChartSVG` 与 `openProbeDrawer`）
 - **📂 核心改动边界（前端，仅 2 个新组件 + 页面联动）**：新建 `components/charts/TrendLineChart.vue`、`components/drawers/ProbeDetailDrawer.vue`；在 `ProbesPage.vue` 与 `DashboardPage.vue`（异常探针卡）点击卡片联动滑出详情抽屉
 - **🎯 防模糊关键红线**：
-  - [ ] `<TrendLineChart />`：`340×140` 响应式 SVG 趋势图，绘制橙色 `stroke-dasharray="4 3"` 水平预警阈值虚线，鼠标移入采样圆点浮层展示精确采样时间、数值与 `delta_cost`
-  - [ ] `ProbeDetailDrawer.vue`：展示核心指标翻页数字、日均消耗与预计可用天数、充赠余额拆分（如 DeepSeek 充值余额 vs 赠金 / SSL 颁发机构与精确到期日）、暴涨防护开启状态、7 天大曲线及最近 30 条巡检状态/耗时/错误日志流，底部提供快捷「立即重测 / 编辑配置 / 删除探针」按钮
+  - [x] `<TrendLineChart />`：`340×140` 响应式 SVG 趋势图，绘制橙色 `stroke-dasharray="4 3"` 水平预警阈值虚线，鼠标移入采样圆点浮层展示精确采样时间、数值与 `delta_cost`
+  - [x] `ProbeDetailDrawer.vue`：展示核心指标翻页数字、日均消耗与预计可用天数、充赠余额拆分（如 DeepSeek 充值余额 vs 赠金 / SSL 颁发机构与精确到期日）、暴涨防护开启状态、7 天大曲线及最近 30 条巡检状态/耗时/错误日志流，底部提供快捷「立即重测 / 编辑配置 / 删除探针」按钮
 - **✅ 准出门禁**：`cd frontend && npm run build` 零报错，点击任意 Mode A / Mode B / 域名 SSL 卡片滑出详情抽屉渲染完整曲线与日志
 - **🔖 本地提交**：`feat(m3.4): implement interactive 7-day trend chart and probe detail drawer`（**M3 里程碑完成，可推送 `origin/main`**）
 

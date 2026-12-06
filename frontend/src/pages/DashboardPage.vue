@@ -12,11 +12,13 @@ import ElectricBorderCard from '@/components/common/ElectricBorderCard.vue'
 import EmptyStateCard from '@/components/common/EmptyStateCard.vue'
 import SplitFlapText from '@/components/common/SplitFlapText.vue'
 import CancelGuideDrawer from '@/components/drawers/CancelGuideDrawer.vue'
+import ProbeDetailDrawer from '@/components/drawers/ProbeDetailDrawer.vue'
+import ProbeModal from '@/components/modals/ProbeModal.vue'
 import { ApiClientError, fetchDashboardSummary, fetchSubscriptions, seedDemoData } from '@/lib/api'
 import { formatCurrency } from '@/lib/format'
 import { useAppStore } from '@/stores/appStore'
 import { useToastStore } from '@/stores/toastStore'
-import type { DashboardSummaryResponse, SubscriptionRead } from '@/types/api'
+import type { DashboardSummaryResponse, ProbeRead, SubscriptionRead } from '@/types/api'
 
 const router = useRouter()
 const appStore = useAppStore()
@@ -28,6 +30,26 @@ const seeding = ref<boolean>(false)
 const loadError = ref<string | null>(null)
 const drawerOpen = ref<boolean>(false)
 const drawerSub = ref<SubscriptionRead | null>(null)
+const probeDrawerOpen = ref<boolean>(false)
+const selectedProbeId = ref<number | null>(null)
+const probeEditModalOpen = ref<boolean>(false)
+const editingProbe = ref<ProbeRead | null>(null)
+
+function openAbnormalProbeDrawer(probeId: number): void {
+  selectedProbeId.value = probeId
+  probeDrawerOpen.value = true
+}
+
+function handleEditProbeFromDashboard(probe: ProbeRead): void {
+  probeDrawerOpen.value = false
+  editingProbe.value = probe
+  probeEditModalOpen.value = true
+}
+
+async function handleProbeModalSavedFromDashboard(): Promise<void> {
+  probeEditModalOpen.value = false
+  await loadDashboard()
+}
 
 const isEmptyState = computed(() => {
   if (!summary.value) return false
@@ -368,7 +390,10 @@ onMounted(() => {
                 :key="probe.id"
                 :variant="probe.last_status === 'error' ? 'danger' : 'warn'"
               >
-                <div class="p-4 flex items-center justify-between gap-3">
+                <div
+                  class="cursor-pointer p-4 flex items-center justify-between gap-3"
+                  @click="openAbnormalProbeDrawer(probe.id)"
+                >
                   <div class="min-w-0">
                     <div class="text-xs font-bold text-white flex items-center gap-2">
                       <span
@@ -393,9 +418,9 @@ onMounted(() => {
                   <button
                     type="button"
                     class="btn-secondary shrink-0 text-xs px-3 py-1.5 font-medium"
-                    @click="router.push('/probes')"
+                    @click.stop="openAbnormalProbeDrawer(probe.id)"
                   >
-                    去处理
+                    查看详情
                   </button>
                 </div>
               </ElectricBorderCard>
@@ -419,6 +444,22 @@ onMounted(() => {
         @close="drawerOpen = false"
         @edit="router.push('/subscriptions')"
         @cancelled="loadDashboard()"
+      />
+
+      <ProbeDetailDrawer
+        :open="probeDrawerOpen"
+        :probe-id="selectedProbeId"
+        @close="probeDrawerOpen = false"
+        @updated="loadDashboard()"
+        @edit="handleEditProbeFromDashboard"
+        @deleted="loadDashboard()"
+      />
+
+      <ProbeModal
+        :open="probeEditModalOpen"
+        :initial-data="editingProbe"
+        @close="probeEditModalOpen = false"
+        @saved="handleProbeModalSavedFromDashboard"
       />
     </template>
   </div>
