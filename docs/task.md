@@ -116,13 +116,13 @@
 - **✅ 准出门禁**：`tests/test_probe_adapters.py`（8 类探针完整报文 Mock 解析、OneAPI 双模式、过期负天数 TLS 证书、SSRF 拦截 `127.0.0.1`）全绿，`ruff check backend` 零告警
 - **🔖 本地提交**：`feat(m3.1): implement 8 Mode A/B and RDAP/TLS probe adapters with SSRF protection`
 
-### [ ] M3.2：后端双重暴涨止损引擎、探针编排服务与 REST API
+### [x] M3.2：后端双重暴涨止损引擎、探针编排服务与 REST API
 - **📖 必读锚点**：`engineering_spec.md` **§4.2(表3/表4)**、**§5.4**、**§9.3**、**§11.2(第4条 `test_spike_detector.py`)**
 - **📂 核心改动边界（后端）**：`services/probes/spike_detector.py`、`services/probe_service.py`、`schemas/probe.py`、`api/v1/probes.py`、挂载至 `api/v1/router.py`
 - **🎯 防模糊关键红线**：
-  - [ ] `spike_detector.py`：Mode A 余额上升标记 `is_recharged=True` 且 `delta_cost=0` 不拉低均值；Mode B 月初归零平滑取当月新值；严格判定「单小时增量 > `hourly_spike_limit`」**或**「累计采样满 72h + 当日消耗 > 最小底噪（`¥10` 或 `$2`）+ 当日消耗 > 近 7 日均值 3 倍」
-  - [ ] `probe_service.py`：单探针 `MemoryLockManager("probe:{id}")` 防重入（并发点击返 `409 DUPLICATE_RUNNING`），`check-all` 采用 `Semaphore(5)` 限流；**单次探测失败绝不覆盖原 `last_value`**（仅置 `last_status='error'`、`consecutive_failures += 1`），预留干净告警事件钩子供 `M4.1` 接入；90 天过期 `probe_history` 清理函数
-  - [ ] `GET /api/v1/probes` 使用**单次批量窗口查询**组装每张卡片的 `recent_heartbeats`（近 20 次）与 `sparkline`（近 8 点），**严禁 N+1 循环查库**，严禁响应泄露 `encrypted_secret`；`PATCH` 留空 `secret` 保留原密文；`GET /probes/{id}/detail` 返回 7 天曲线、`daily_avg_cost`、`estimated_days_left` 与最近 30 条日志
+  - [x] `spike_detector.py`：Mode A 余额上升标记 `is_recharged=True` 且 `delta_cost=0` 不拉低均值；Mode B 月初归零平滑取当月新值；严格判定「单小时增量 > `hourly_spike_limit`」**或**「累计采样满 72h + 当日消耗 > 最小底噪（`¥10` 或 `$2`）+ 当日消耗 > 近 7 日均值 3 倍」
+  - [x] `probe_service.py`：单探针 `MemoryLockManager("probe:{id}")` 防重入（并发点击返 `409 DUPLICATE_RUNNING`），`check-all` 采用 `Semaphore(5)` 限流；**单次探测失败绝不覆盖原 `last_value`**（仅置 `last_status='error'`、`consecutive_failures += 1`），预留干净告警事件钩子供 `M4.1` 接入；90 天过期 `probe_history` 清理函数
+  - [x] `GET /api/v1/probes` 使用**单次批量窗口查询**组装每张卡片的 `recent_heartbeats`（近 20 次）与 `sparkline`（近 8 点），**严禁 N+1 循环查库**，严禁响应泄露 `encrypted_secret`；`PATCH` 留空 `secret` 保留原密文；`GET /probes/{id}/detail` 返回 7 天曲线、`daily_avg_cost`、`estimated_days_left` 与最近 30 条日志
 - **✅ 准出门禁**：新增 `tests/test_spike_detector.py` 与 `tests/test_m3_probes_api.py`（覆盖充值/跨月/冷启动底噪、失败保留 `last_value`、防重入锁、密文不泄露）全绿，`ruff check backend` 零告警
 - **🔖 本地提交**：`feat(m3.2): add spike guard detector, probe orchestration service and REST endpoints`
 
