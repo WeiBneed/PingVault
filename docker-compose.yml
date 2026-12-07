@@ -1,0 +1,30 @@
+# SubRadar V1.0 Single-Container Docker Compose Configuration (Engineering Spec §11.3)
+services:
+  subradar:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: subradar
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      - TZ=Asia/Shanghai
+      - SUBRADAR_TIMEZONE=${SUBRADAR_TIMEZONE:-Asia/Shanghai}
+      - SUBRADAR_DATA_DIR=/app/data
+      - SUBRADAR_ALLOW_LOCAL_AI_URL=${SUBRADAR_ALLOW_LOCAL_AI_URL:-false}
+      - SUBRADAR_LOG_LEVEL=${SUBRADAR_LOG_LEVEL:-INFO}
+    volumes:
+      - ./data:/app/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=4).read()",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
