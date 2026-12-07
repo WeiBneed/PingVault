@@ -88,3 +88,17 @@ class DemoResetRequest(BaseModel):
 
 class DemoResetResponse(BaseModel):
     reset: bool = True
+
+
+class BackupImportResponse(BaseModel):
+    """POST /api/v1/backup/import 全量恢复汇总回执（含异机主密钥不匹配时的安全降级提示）。"""
+
+    restored: bool = True
+    schema_version: str = "1.0"
+    subscriptions_restored: int
+    pending_items_restored: int
+    probes_restored: int
+    notification_channels_restored: int
+    settings_restored: int
+    degraded_credentials_count: int = 0
+    degraded_items: list[str] = Field(default_factory=list)

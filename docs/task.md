@@ -159,13 +159,13 @@
 - **✅ 准出门禁**：新增 `tests/test_m4_notifications.py`（钉钉加签向量核验、24h/6h 冷却抑制、`failed` 自动补发、订阅临期不同天数不误抑、密文不泄露）全绿，`ruff check backend` 零告警
 - **🔖 本地提交**：`feat(m4.1): add Feishu, DingTalk HMAC and SMTP adapters with cooldown alert dispatcher`
 
-### [ ] M4.2：后端 APScheduler 分级调度、背景魔数上传与脱敏备份/异机恢复
+### [x] M4.2：后端 APScheduler 分级调度、背景魔数上传与脱敏备份/异机恢复
 - **📖 必读锚点**：`engineering_spec.md` **§5.5(settings/background & backup)**、**§9.5（全量 JSON 备份与异机密钥降级恢复）**、**附录 D-04**
 - **📂 核心改动边界（后端）**：完善 `services/scheduler.py`、完善 `services/backup_service.py`、扩展 `api/v1/system.py`（挂载 `/settings/background` 与 `/backup/export`、`/backup/import`）
 - **🎯 防模糊关键红线**：
-  - [ ] `scheduler.py` 注册完整定时任务：① 每分钟/按间隔扫描到期需巡检的已启用探针（API 默认 60m、Infra 默认 720m）；② `Asia/Shanghai` 每日 `00:05` 执行订阅滚动续期、汇率更新与 90 天历史清理；③ 每日 `09:00` 执行订阅临期告警扫描，且**进程启动后延迟 `30s` 自动异步补扫一次**防关机漏报
-  - [ ] `POST /settings/background` 强制校验文件 **Magic Bytes（文件头魔数）**，仅放行 `jpeg/png/webp`（`≤10MB`）与 `mp4/webm`（`≤30MB`，超限返 `413 FILE_TOO_LARGE`），以随机名 `bg_<uuid8>.<ext>` 存入 `data/uploads/` 并自动删除上一份旧自定义背景防磁盘泄漏；`DELETE` 恢复默认海浪并删文件
-  - [ ] `GET /backup/export` 导出含 `schema_version: "1.0"` 的脱敏 JSON（**严禁含任何明文密钥**，仅含掩码与 `v1:` 密文）；`POST /backup/import` 单事务恢复，用当前实例 `.master_key` 试解密每条凭证——同密钥直接无损启用，**异机密钥捕获 `InvalidTag` 绝不中断导入**，自动将该记录密文置空、`is_enabled=False`、`last_status='error'` 并写入友好重填提示，最终汇总返回需补填凭证数量
+  - [x] `scheduler.py` 注册完整定时任务：① 每分钟/按间隔扫描到期需巡检的已启用探针（API 默认 60m、Infra 默认 720m）；② `Asia/Shanghai` 每日 `00:05` 执行订阅滚动续期、汇率更新与 90 天历史清理；③ 每日 `09:00` 执行订阅临期告警扫描，且**进程启动后延迟 `30s` 自动异步补扫一次**防关机漏报
+  - [x] `POST /settings/background` 强制校验文件 **Magic Bytes（文件头魔数）**，仅放行 `jpeg/png/webp`（`≤10MB`）与 `mp4/webm`（`≤30MB`，超限返 `413 FILE_TOO_LARGE`），以随机名 `bg_<uuid8>.<ext>` 存入 `data/uploads/` 并自动删除上一份旧自定义背景防磁盘泄漏；`DELETE` 恢复默认海浪并删文件
+  - [x] `GET /backup/export` 导出含 `schema_version: "1.0"` 的脱敏 JSON（**严禁含任何明文密钥**，仅含掩码与 `v1:` 密文）；`POST /backup/import` 单事务恢复，用当前实例 `.master_key` 试解密每条凭证——同密钥直接无损启用，**异机密钥捕获 `InvalidTag` 绝不中断导入**，自动将该记录密文置空、`is_enabled=False`、`last_status='error'` 并写入友好重填提示，最终汇总返回需补填凭证数量
 - **✅ 准出门禁**：新增 `tests/test_m4_backup_and_upload.py`（魔数伪造拦截、旧背景文件自动清理、导出零明文核验、同密钥无损恢复与异密钥 `InvalidTag` 安全降级恢复）全绿，`ruff check backend` 零告警
 - **🔖 本地提交**：`feat(m4.2): complete APScheduler jobs, magic-byte background upload and resilient backup`
 
