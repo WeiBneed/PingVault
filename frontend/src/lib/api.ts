@@ -4,7 +4,11 @@
  * { error: { code, message, detail } } 解析为强类型 ApiClientError。
  */
 import type {
+  AiConnectivityTestPayload,
+  AiConnectivityTestResponse,
   ApiErrorEnvelope,
+  AppearanceConfig,
+  BackupImportResponse,
   CsvImportResponse,
   DashboardSummaryResponse,
   DemoSeedResponse,
@@ -12,6 +16,10 @@ import type {
   InboxConfirmAllResponse,
   InboxConfirmPayload,
   InboxConfirmResponse,
+  NotificationChannelCreatePayload,
+  NotificationChannelRead,
+  NotificationChannelUpdatePayload,
+  NotificationTestResponse,
   PendingItemRead,
   ProbeCheckAllResponse,
   ProbeCreatePayload,
@@ -22,6 +30,7 @@ import type {
   ScreenshotImportResponse,
   ServiceTemplateRead,
   SettingsRead,
+  SettingsUpdatePayload,
   SubscriptionRead,
 } from '@/types/api'
 
@@ -255,5 +264,111 @@ export function checkProbe(id: number): Promise<ProbeRead> {
 export function checkAllProbes(): Promise<ProbeCheckAllResponse> {
   return apiRequest<ProbeCheckAllResponse>('/api/v1/probes/check-all', {
     method: 'POST',
+  })
+}
+
+/** 更新系统全局配置（AI 参数、全局告警策略、深海外观设置）。 */
+export function updateSettings(payload: SettingsUpdatePayload): Promise<SettingsRead> {
+  return apiRequest<SettingsRead>('/api/v1/settings', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
+}
+
+/** 测试 AI 视觉大模型接口连通性与延迟。 */
+export function testAiConnectivity(
+  payload: AiConnectivityTestPayload = {},
+): Promise<AiConnectivityTestResponse> {
+  return apiRequest<AiConnectivityTestResponse>('/api/v1/settings/ai/test', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+/** 上传本地自定义深海背景图片（<=10MB）或视频（<=30MB）。 */
+export function uploadCustomBackground(file: File): Promise<AppearanceConfig> {
+  const formData = new FormData()
+  formData.append('file', file)
+  return apiRequest<AppearanceConfig>('/api/v1/settings/background', {
+    method: 'POST',
+    body: formData,
+  })
+}
+
+/** 恢复内置默认暗夜动态海浪背景并清理自定义文件。 */
+export function resetCustomBackground(): Promise<AppearanceConfig> {
+  return apiRequest<AppearanceConfig>('/api/v1/settings/background', {
+    method: 'DELETE',
+  })
+}
+
+/** 查询全部通知渠道列表（仅含掩码与非敏感字段）。 */
+export function fetchNotificationChannels(): Promise<NotificationChannelRead[]> {
+  return apiRequest<NotificationChannelRead[]>('/api/v1/notifications')
+}
+
+/** 新建通知推送渠道。 */
+export function createNotificationChannel(
+  payload: NotificationChannelCreatePayload,
+): Promise<NotificationChannelRead> {
+  return apiRequest<NotificationChannelRead>('/api/v1/notifications', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+/** 更新通知推送渠道（敏感字段留空保留原加密凭证）。 */
+export function updateNotificationChannel(
+  id: number,
+  payload: NotificationChannelUpdatePayload,
+): Promise<NotificationChannelRead> {
+  return apiRequest<NotificationChannelRead>(`/api/v1/notifications/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+}
+
+/** 删除通知推送渠道。 */
+export function deleteNotificationChannel(id: number): Promise<{ deleted: boolean; id: number }> {
+  return apiRequest<{ deleted: boolean; id: number }>(`/api/v1/notifications/${id}`, {
+    method: 'DELETE',
+  })
+}
+
+/** 立即发送通知渠道连通性测试消息。 */
+export function testNotificationChannel(id: number): Promise<NotificationTestResponse> {
+  return apiRequest<NotificationTestResponse>(`/api/v1/notifications/${id}/test`, {
+    method: 'POST',
+  })
+}
+
+/** 校验 confirm_text === 'RESET' 后清空全部业务表数据。 */
+export function resetDemoBusinessData(confirmText: 'RESET'): Promise<{ reset: boolean }> {
+  return apiRequest<{ reset: boolean }>('/api/v1/demo/reset', {
+    method: 'DELETE',
+    body: JSON.stringify({ confirm_text: confirmText }),
+  })
+}
+
+/** 下载全量脱敏 JSON 备份文件并返回 Blob 与推荐文件名。 */
+export async function downloadBackupExport(): Promise<{ blob: Blob; filename: string }> {
+  const response = await fetch('/api/v1/backup/export')
+  if (!response.ok) {
+    throw new ApiClientError(response.status, 'INTERNAL_ERROR', '导出备份文件失败')
+  }
+  const disposition = response.headers.get('content-disposition') ?? ''
+  const match = disposition.match(/filename="([^"]+)"/)
+  const filename = match?.[1] ?? `subradar_backup_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.json`
+  const blob = await response.blob()
+  return { blob, filename }
+}
+
+/** 上传 JSON 备份文件执行单事务恢复（兼容异机主密钥安全降级）。 */
+export function uploadBackupImport(file: File): Promise<BackupImportResponse> {
+  const formData = new FormData()
+  formData.append('file', file)
+  return apiRequest<BackupImportResponse>('/api/v1/backup/import', {
+    method: 'POST',
+    body: formData,
   })
 }
