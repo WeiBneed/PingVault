@@ -188,4 +188,37 @@
   - [x] `docker-compose.yml`：映射 `8000:8000`、注入 `TZ=Asia/Shanghai` 与 `SUBRADAR_DATA_DIR=/app/data`、挂载 `./data:/app/data` 持久化卷并配置 `HEALTHCHECK`
   - [x] `start.bat`：Windows 双击/命令行一键启动入口（自动检测虚拟环境、执行迁移并启动服务）；`README.md` 包含项目定位、架构图、快速启动（本地脚本与 Docker Compose）、环境变量说明、安全设计（AES-256-GCM / SSRF / Local-First）与使用指南
 - **✅ 终极准出门禁**：全量 `pytest` 测试套件 100% 全绿、`ruff check backend` 零告警、前端 `npm run build` 后由 FastAPI 单端口（`8000`）托管访问 `/` 与直接刷新 `/probes` 等子路径 100% 正常（SPA Fallback 生效）
-- **🔖 本地提交**：`chore(m4.4): add single-container Docker delivery, start.bat and project README`（**M4 与 MVP 全量收官，推送 `origin/main` 并打标 `v1.0.0`**）
+- **🔖 本地提交**：`chore(m4.4): add single-container Docker delivery, start.bat and project README`
+
+---
+
+## [x] M5：跨三端原生桌面客户端与 GitHub Releases 自动发版（Windows / macOS / Linux，共 3 个精密切片）
+
+### [x] M5.1：后端 PyInstaller 边车引擎封装与前端动态端口基址兼容
+- **📖 必读锚点**：`engineering_spec.md` **§14.1（桌面双进程与动态端口架构）**、**§14.3（第1条 PyInstaller 冻结规范）**
+- **📂 核心改动边界（前后端轻量适配，仅 4 个核心文件 + 1 个测试文件）**：新建 `backend/sidecar_main.py`、`scripts/build_sidecar.py`；微调 `backend/app/main.py`（CORS 放行 `tauri://localhost` 与 `http://tauri.localhost` 及自定义开发回环源）、`frontend/src/lib/api.ts` & `OceanBackground.vue`（兼容可选注入的 `window.__SUBRADAR_API_BASE__` 动态拼接 `/api` 与 `/uploads` URL，Web/Docker 模式保持相对路径零回归）；新增 `backend/tests/test_m5_sidecar.py`
+- **🎯 防模糊关键红线**：
+  - [x] `sidecar_main.py` 支持 `--host 127.0.0.1 --port <PORT> --data-dir <PATH>` 命令行参数，自动设置 `SUBRADAR_DATA_DIR`、完成数据库表结构幂等初始化并以单 Worker 启动 `uvicorn`（禁用外部命令行黑框与 `uvicorn` 默认 TTY 颜色报错）
+  - [x] `scripts/build_sidecar.py` 自动识别当前平台 Rust Target Triple（`x86_64-pc-windows-msvc` / `aarch64-apple-darwin` / `x86_64-apple-darwin` / `x86_64-unknown-linux-gnu`），调用 `PyInstaller` 打包包含 `tzdata`、`aiosqlite`、`cryptography` 隐式依赖的单文件边车可执行程序并输出至 `src-tauri/binaries/`
+  - [x] 前端所有 API 请求与自定义背景 `/uploads/...` 资源地址统一经辅助函数解析：桌面端自动冠以 `http://127.0.0.1:{PORT}`，Web/Docker 模式完全不变
+- **✅ 准出门禁**：`tests/test_m5_sidecar.py` 全绿、`ruff check backend` 零告警、`cd frontend && npm run build` 零报错
+- **🔖 本地提交**：`feat(m5.1): add PyInstaller sidecar entrypoint, target-triple builder and dynamic API base support`
+
+### [x] M5.2：Tauri v2 原生桌面外壳、系统托盘常驻与三端应用图标
+- **📖 必读锚点**：`engineering_spec.md` **§14.1**、**§14.2（标准数据隔离、单实例锁与系统托盘常驻）**
+- **📂 核心改动边界（`src-tauri/` 桌面工程目录 + `.gitignore` 更新）**：新建 `src-tauri/Cargo.toml`、`src-tauri/build.rs`、`src-tauri/tauri.conf.json`、`src-tauri/capabilities/default.json`、`src-tauri/src/main.rs`、`src-tauri/icons/*`（由矢量深海雷达图标生成的全尺寸 `.ico` / `.icns` / `.png`）；更新 `.gitignore` 忽略 `src-tauri/target/` 与编译产物 `src-tauri/binaries/*`（保留 `.gitkeep`）
+- **🎯 防模糊关键红线**：
+  - [x] 启动时动态绑定 `127.0.0.1:0` 获取空闲端口，解析操作系统标准应用数据目录（`app_data_dir()/data`）静默拉起 `subradar-engine` 边车进程，轮询 `/api/v1/health` 就绪后注入 `window.__SUBRADAR_API_BASE__` 并显示主窗口
+  - [x] 启用单实例保护（重复启动自动唤醒聚焦主窗口）；拦截窗口关闭事件隐藏至系统托盘（保持后台定时巡检在线），托盘菜单支持「显示主窗口」与「彻底退出」
+  - [x] 退出应用时可靠终止并回收 `subradar-engine` 子进程，绝不在 Windows / macOS / Linux 残留后台孤儿进程
+- **✅ 准出门禁**：Tauri 配置与图标资源结构完整合规，前端 `npm run build` 零报错（若本机已装 Rust `cargo` 则同步执行 `cargo check` 验证通过）
+- **🔖 本地提交**：`feat(m5.2): initialize Tauri v2 desktop shell with dynamic sidecar port, system tray and icons`
+
+### [x] M5.3：GitHub Actions 三端矩阵自动编译发版流水线与桌面使用指南
+- **📖 必读锚点**：`engineering_spec.md` **§14.3（第2条 GitHub Actions 三端矩阵自动发版）**
+- **📂 核心改动边界（CI/CD 与文档收口，2 个核心文件）**：新建 `.github/workflows/release-desktop.yml`（及可选日常 CI `.github/workflows/ci.yml`）；更新 `README.md`（在置顶位置新增桌面客户端 Releases 下载安装说明，覆盖 Windows `.exe`、macOS `.dmg` Gatekeeper 打开提示、Linux `.deb/.AppImage`）
+- **🎯 防模糊关键红线**：
+  - [x] `release-desktop.yml` 支持推送 `v*` Tag 自动触发与手动 `workflow_dispatch` 触发，配置 **Windows (`windows-latest`) + macOS (`macos-latest` Apple Silicon & Intel) + Linux (`ubuntu-22.04`)** 构建矩阵：自动安装 Python 3.11 + Node 20 + Rust，先运行 `scripts/build_sidecar.py` 冻结对应架构的 Python 边车，再通过 `tauri-apps/tauri-action` 编译生成 `.exe` / `.msi` / `.dmg` / `.deb` / `.AppImage` 安装包挂载至 GitHub Releases
+  - [x] 新增 `.github/workflows/ci.yml` 对每次 Push / PR 自动运行后端 `ruff + pytest` 与前端 `npm ci && npm run build` 守护主干绿灯
+- **✅ 终极准出门禁**：YAML 工作流语法与矩阵路径严格核验无误，全量 `pytest`、`ruff check backend`、`npm --prefix frontend run build` 100% 零告警通过
+- **🔖 本地提交**：`ci(m5.3): add cross-platform Tauri release workflow for Windows/macOS/Linux and update README`（**M5 三端桌面化全量收官，推送 `origin/main` 并打标 `v1.0.0` 触发云端自动构建安装包！**）

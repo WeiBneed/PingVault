@@ -34,6 +34,40 @@ import type {
   SubscriptionRead,
 } from '@/types/api'
 
+declare global {
+  interface Window {
+    /** Tauri v2 桌面端启动时动态注入的本地 Python Sidecar 回环根地址（如 "http://127.0.0.1:54321"）。 */
+    __SUBRADAR_API_BASE__?: string
+  }
+}
+
+/**
+ * 解析当前运行环境的后端服务根地址：
+ * - Tauri 原生桌面模式：读取由主进程注入的 `window.__SUBRADAR_API_BASE__`；
+ * - Web / Docker 单容器或 Vite 开发代理模式：返回空字符串 `""`（使用同源相对路径，100% 零回归）。
+ */
+export function getBackendBaseUrl(): string {
+  if (typeof window !== 'undefined' && typeof window.__SUBRADAR_API_BASE__ === 'string') {
+    return window.__SUBRADAR_API_BASE__.trim().replace(/\/+$/, '')
+  }
+  const envBase = import.meta.env.VITE_API_BASE_URL
+  if (typeof envBase === 'string' && envBase.trim()) {
+    return envBase.trim().replace(/\/+$/, '')
+  }
+  return ''
+}
+
+/** 将后端相对路径（如 `/api/v1/...` 或 `/uploads/bg_xxx.mp4`）解析为完整可请求 URL。 */
+export function resolveBackendUrl(path: string): string {
+  if (!path) return ''
+  if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('blob:') || path.startsWith('data:')) {
+    return path
+  }
+  const base = getBackendBaseUrl()
+  if (!base) return path
+  return path.startsWith('/') ? `${base}${path}` : `${base}/${path}`
+}
+
 export class ApiClientError extends Error {
   readonly status: number
   readonly code: string
@@ -55,7 +89,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     headers.set('Content-Type', 'application/json')
   }
 
-  const response = await fetch(path, {
+  const response = await fetch(resolveBackendUrl(path), {
     ...init,
     headers,
   })
@@ -352,7 +386,7 @@ export function resetDemoBusinessData(confirmText: 'RESET'): Promise<{ reset: bo
 
 /** 下载全量脱敏 JSON 备份文件并返回 Blob 与推荐文件名。 */
 export async function downloadBackupExport(): Promise<{ blob: Blob; filename: string }> {
-  const response = await fetch('/api/v1/backup/export')
+  const response = await fetch(resolveBackendUrl('/api/v1/backup/export'))
   if (!response.ok) {
     throw new ApiClientError(response.status, 'INTERNAL_ERROR', '导出备份文件失败')
   }

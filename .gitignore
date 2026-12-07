@@ -18,11 +18,19 @@ __pycache__/
 venv/
 .pytest_cache/
 .ruff_cache/
+backend/build/
+*.spec
 
 # Vue frontend
 node_modules/
 frontend/dist/
 *.local
+
+# Tauri desktop build artifacts & compiled sidecar binaries
+src-tauri/target/
+src-tauri/gen/
+src-tauri/binaries/*
+!src-tauri/binaries/.gitkeep
 
 # OS & IDE
 .DS_Store

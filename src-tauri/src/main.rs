@@ -1,0 +1,246 @@
+// Windows Release 模式下隐藏控制台黑框
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+//! SubRadar Tauri v2 原生桌面外壳主入口（工程规范 §14.1 / §14.2）：
+//! 1. 单实例锁（Single Instance）：重复双击图标自动唤醒并聚焦已有主窗口，防止争抢 SQLite 锁；
+//! 2. 动态空闲端口与标准用户目录隔离：绑定 `127.0.0.1:0` 分配空闲端口，解析系统 `app_data_dir()/data`
+//!    拉起隐藏的 `subradar-engine` Python 边车子进程；
+//! 3. 健康探活与零配置基址注入：后台轮询 `/api/v1/health` 就绪后，通过 `initialization_script`
+//!    向 WebView 注入 `window.__SUBRADAR_API_BASE__` 并平滑呈现主窗口；
+//! 4. 系统托盘常驻与防孤儿进程：点击窗口右上角 `×` 隐藏至托盘保持后台 `APScheduler` 巡检在线；
+//!    点击托盘「彻底退出」或进程结束时可靠终止 `subradar-engine` 子进程。
+
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{
+    AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent,
+};
+use tauri_plugin_shell::process::CommandChild;
+use tauri_plugin_shell::ShellExt;
+
+/// 全局托管边车子进程句柄与退出标志，确保关闭窗口隐藏与彻底退出语义分离。
+struct SidecarState {
+    child: Mutex<Option<CommandChild>>,
+    quitting: Mutex<bool>,
+}
+
+impl SidecarState {
+    fn kill_sidecar(&self) {
+        if let Ok(mut guard) = self.child.lock() {
+            if let Some(child) = guard.take() {
+                let _ = child.kill();
+            }
+        }
+    }
+
+    fn mark_quitting(&self) {
+        if let Ok(mut q) = self.quitting.lock() {
+            *q = true;
+        }
+    }
+
+    fn is_quitting(&self) -> bool {
+        self.quitting.lock().map(|q| *q).unwrap_or(false)
+    }
+}
+
+/// 向操作系统申请一个当前 guaranteed 空闲的本地回环 TCP 端口（彻底规避 8000 端口冲突）。
+fn allocate_free_loopback_port() -> u16 {
+    TcpListener::bind("127.0.0.1:0")
+        .and_then(|listener| listener.local_addr())
+        .map(|addr| addr.port())
+        .unwrap_or(18480)
+}
+
+/// 使用原生轻量 TCP 探针轮询边车 `GET /api/v1/health`，等待 FastAPI 与 SQLite WAL 就绪。
+fn wait_for_sidecar_ready(port: u16, timeout: Duration) -> bool {
+    let deadline = Instant::now() + timeout;
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    let req_bytes = format!(
+        "GET /api/v1/health HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
+    );
+
+    while Instant::now() < deadline {
+        if let Ok(mut stream) = TcpStream::connect_timeout(&addr, Duration::from_millis(250)) {
+            let _ = stream.set_read_timeout(Some(Duration::from_millis(500)));
+            if stream.write_all(req_bytes.as_bytes()).is_ok() {
+                let mut buf = String::new();
+                if stream.read_to_string(&mut buf).is_ok() && buf.contains("200 OK") {
+                    return true;
+                }
+            }
+        }
+        std::thread::sleep(Duration::from_millis(180));
+    }
+    false
+}
+
+/// 唤醒并置顶主窗口（供托盘双击、菜单点击及单实例二次激活共用）。
+fn show_and_focus_main_window(app: &AppHandle) {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+    }
+}
+
+fn setup_system_tray(app: &AppHandle) -> tauri::Result<()> {
+    let show_item = MenuItem::with_id(app, "show_main", "打开 SubRadar 主界面", true, None::<&str>)?;
+    let sep = PredefinedMenuItem::separator(app)?;
+    let quit_item = MenuItem::with_id(app, "quit_app", "彻底退出（停止后台巡检）", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&show_item, &sep, &quit_item])?;
+
+    let mut tray_builder = TrayIconBuilder::with_id("subradar-tray")
+        .tooltip("SubRadar · 本地数字订阅与 API 资产雷达")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app_handle, event| match event.id.as_ref() {
+            "show_main" => {
+                show_and_focus_main_window(app_handle);
+            }
+            "quit_app" => {
+                if let Some(state) = app_handle.try_state::<SidecarState>() {
+                    state.mark_quitting();
+                    state.kill_sidecar();
+                }
+                app_handle.exit(0);
+            }
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                show_and_focus_main_window(tray.app_handle());
+            }
+        });
+
+    if let Some(default_icon) = app.default_window_icon().cloned() {
+        tray_builder = tray_builder.icon(default_icon);
+    }
+
+    let _ = tray_builder.build(app)?;
+    Ok(())
+}
+
+fn main() {
+    let port = allocate_free_loopback_port();
+    let api_base = format!("http://127.0.0.1:{port}");
+
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            show_and_focus_main_window(app);
+        }))
+        .plugin(tauri_plugin_shell::init())
+        .manage(SidecarState {
+            child: Mutex::new(None),
+            quitting: Mutex::new(false),
+        })
+        .setup(move |app| {
+            let app_handle = app.handle().clone();
+
+            // 1. 解析操作系统标准应用数据目录（升级重装安装包绝不丢失用户数据库与主密钥）
+            let base_app_data = app
+                .path()
+                .app_data_dir()
+                .unwrap_or_else(|_| std::env::temp_dir().join("SubRadar"));
+            let user_data_dir = base_app_data.join("data");
+            let _ = std::fs::create_dir_all(&user_data_dir);
+
+            // 2. 在非 Debug 自带外部后端模式下，静默拉起冻结的 subradar-engine 边车
+            let skip_sidecar = std::env::var("SUBRADAR_SKIP_SIDECAR")
+                .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+                .unwrap_or(false);
+
+            if !skip_sidecar {
+                let sidecar_cmd = app
+                    .shell()
+                    .sidecar("subradar-engine")
+                    .map_err(|e| format!("Failed to locate subradar-engine sidecar: {e}"))?
+                    .args([
+                        "--host",
+                        "127.0.0.1",
+                        "--port",
+                        &port.to_string(),
+                        "--data-dir",
+                        &user_data_dir.to_string_lossy(),
+                    ]);
+
+                let (_rx, child) = sidecar_cmd
+                    .spawn()
+                    .map_err(|e| format!("Failed to spawn subradar-engine sidecar: {e}"))?;
+
+                if let Some(state) = app.try_state::<SidecarState>() {
+                    if let Ok(mut guard) = state.child.lock() {
+                        *guard = Some(child);
+                    }
+                }
+            }
+
+            // 3. 注册右下角 / 菜单栏系统托盘
+            setup_system_tray(&app_handle)?;
+
+            // 4. 创建主窗口（先隐藏，通过 initialization_script 在任意前端代码执行前注入动态端口基址）
+            let init_js = format!(
+                "window.__SUBRADAR_API_BASE__ = {:?};",
+                api_base
+            );
+
+            let main_win = WebviewWindowBuilder::new(
+                app,
+                "main",
+                WebviewUrl::App("index.html".into()),
+            )
+            .title("SubRadar — 订阅止损 · AI 余额 · 资产探针雷达")
+            .inner_size(1280.0, 840.0)
+            .min_inner_size(980.0, 660.0)
+            .center()
+            .visible(false)
+            .initialization_script(&init_js)
+            .build()?;
+
+            // 5. 后台线程等待 Python Sidecar 健康检查就绪后再显示窗口，杜绝首帧白屏或报错闪烁
+            let win_for_ready = main_win.clone();
+            std::thread::spawn(move || {
+                if !skip_sidecar {
+                    let _ = wait_for_sidecar_ready(port, Duration::from_secs(20));
+                }
+                let _ = win_for_ready.show();
+                let _ = win_for_ready.set_focus();
+            });
+
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            // 点击窗口右上角关闭按钮时最小化隐藏至系统托盘，保持后台定时探针巡检持续工作
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                let quitting = window
+                    .app_handle()
+                    .try_state::<SidecarState>()
+                    .map(|s| s.is_quitting())
+                    .unwrap_or(false);
+                if !quitting {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+        })
+        .build(tauri::generate_context!())
+        .expect("error while building SubRadar Tauri application");
+
+    app.run(|app_handle, event| {
+        if matches!(event, RunEvent::Exit) {
+            if let Some(state) = app_handle.try_state::<SidecarState>() {
+                state.kill_sidecar();
+            }
+        }
+    });
+}

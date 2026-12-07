@@ -5,6 +5,7 @@
  * 自动监听标签页可见性（visibilitychange）与系统减少动态效果偏好以节省 GPU 功耗。
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { resolveBackendUrl } from '@/lib/api'
 import { useAppStore } from '@/stores/appStore'
 
 const appStore = useAppStore()
@@ -21,7 +22,7 @@ const isVideoMode = computed(() => {
 
 const videoSrc = computed(() => {
   if (appStore.appearance.bg_mode === 'custom_video' && appStore.appearance.custom_bg_url) {
-    return appStore.appearance.custom_bg_url
+    return resolveBackendUrl(appStore.appearance.custom_bg_url)
   }
   return '/assets/bg_night_sea.mp4'
 })
@@ -30,7 +31,7 @@ const staticBgStyle = computed(() => {
   const ratio = (appStore.appearance.brightness / 100).toFixed(2)
   const bgUrl =
     appStore.appearance.bg_mode === 'custom_image' && appStore.appearance.custom_bg_url
-      ? appStore.appearance.custom_bg_url
+      ? resolveBackendUrl(appStore.appearance.custom_bg_url)
       : '/assets/bg_midnight_ocean.jpg'
 
   return {

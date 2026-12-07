@@ -63,9 +63,27 @@ flowchart LR
 
 ---
 
-## 快速启动
+## 快速上手（支持原生桌面客户端 & Docker 双形态）
 
-### 方式一：Docker Compose 一键部署（生产推荐）
+### 方式零：直接下载桌面客户端安装包（零环境依赖，最推荐普通用户）
+
+无需安装 Python、Node.js 或 Docker，直接前往仓库右侧 **[Releases](../../releases)** 页面下载对应系统的原生桌面安装包：
+
+| 操作系统 | 推荐安装包格式 | 安装与常驻说明 | 本地数据存储目录（升级重装不丢数据） |
+| :--- | :--- | :--- | :--- |
+| **Windows 10 / 11 (x64)** | `SubRadar_*_x64-setup.exe` | 双击按向导安装；点击窗口 `×` 自动缩小至**右下角系统托盘**继续后台巡检，右键托盘可彻底退出 | `%APPDATA%\com.subradar.app\data` |
+| **macOS (Apple Silicon M1~M4)** | `SubRadar_*_aarch64.dmg` | 拖入 `Applications` 即可；顶部菜单栏常驻雷达图标 | `~/Library/Application Support/com.subradar.app/data` |
+| **macOS (Intel)** | `SubRadar_*_x64.dmg` | 同上 | `~/Library/Application Support/com.subradar.app/data` |
+| **Linux (Ubuntu / Debian / 通用)** | `.deb` 或 `.AppImage` | `sudo dpkg -i *.deb` 或 `chmod +x *.AppImage && ./SubRadar*.AppImage` | `~/.local/share/com.subradar.app/data` |
+
+> **macOS 首次打开提示**：由于开源版本未附带付费 Apple Developer 商业公证签名，macOS 首次启动若弹出“无法验证开发者”，请在访达 `/Applications` 中 **按住 `Control` 右键点击 `SubRadar.app` -> 选择「打开」**，或在终端执行一次：
+> ```bash
+> xattr -cr /Applications/SubRadar.app
+> ```
+
+---
+
+### 方式一：Docker Compose 一键部署（适合 NAS / 家庭服务器 7×24 小时挂机）
 
 只需安装 Docker，一条命令完成前后端多阶段编译、数据库自动迁移与单端口托管：
 
@@ -150,8 +168,21 @@ npm --prefix frontend run build
 
 ---
 
+## 维护者发版指南（自动编译三端桌面安装包）
+
+仓库已内置 GitHub Actions 跨平台自动构建流水线（[`.github/workflows/release-desktop.yml`](.github/workflows/release-desktop.yml)）。维护者无需在本地配置多系统交叉编译环境，只需推送 `v*` 版本标签：
+
+```bash
+git tag -a v1.0.0 -m "Release SubRadar v1.0.0"
+git push origin main --tags
+```
+
+GitHub 官方托管机将自动并行启动 **Windows / macOS (Apple Silicon & Intel) / Ubuntu Linux** 构建矩阵，依次冻结 Python 边车引擎（`subradar-engine`）并编译打包 `.exe`、`.msi`、`.dmg`、`.deb`、`.AppImage` 自动上传至 **GitHub Releases**（也可在 GitHub 页面 `Actions -> Release Desktop Apps -> Run workflow` 手动一键触发）。
+
+---
+
 ## 工程文档索引
 
 - 产品与里程碑总纲：[docs/mvp_spec.md](docs/mvp_spec.md)
 - 权威工程实施规范：[docs/engineering_spec.md](docs/engineering_spec.md)
-- 14 步原子切片任务清单：[docs/task.md](docs/task.md)
+- 原子切片任务清单：[docs/task.md](docs/task.md)
