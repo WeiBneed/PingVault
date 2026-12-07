@@ -147,7 +147,7 @@
 
 ---
 
-## [ ] M4：多渠道通知调度、设置中心、备份恢复与容器交付（共 4 个精密切片）
+## [x] M4：多渠道通知调度、设置中心、备份恢复与容器交付（共 4 个精密切片）
 
 ### [x] M4.1：后端飞书/钉钉加签/SMTP 通知适配器与冷却去重分发引擎
 - **📖 必读锚点**：`engineering_spec.md` **§4.2(表5/表6)**、**§5.5(notifications)**、**§9.3–§9.4**、**§12.5（钉钉 `SEC` 加签计算细则）**
@@ -180,12 +180,12 @@
 - **✅ 准出门禁**：`cd frontend && npm run build` 零报错，四大设置分区保存/测试/上传/备份恢复及全站 5 路由切换背景不断流验证通过
 - **🔖 本地提交**：`feat(m4.3): implement 4-section settings center with live ocean background and backup UI`
 
-### [ ] M4.4：多阶段单容器构建、快捷启动脚本与开源交付收口
+### [x] M4.4：多阶段单容器构建、快捷启动脚本与开源交付收口
 - **📖 必读锚点**：`mvp_spec.md` **§一**；`engineering_spec.md` **§1**、**§2.1(SPA Fallback)**、**§11.3（`Dockerfile` & `docker-compose.yml` 硬性规范）**、**附录 D-02**
 - **📂 核心改动边界（根交付工程文件，4 个文件）**：根目录新建 `Dockerfile`、`docker-compose.yml`、`start.bat`、`README.md`
 - **🎯 防模糊关键红线**：
-  - [ ] 多阶段 `Dockerfile`：Stage 1 (`node:20-alpine`) 执行 `npm ci && npm run build`；Stage 2 (`python:3.11-slim`) 必装 `tzdata` 与 `ca-certificates`，拷贝前端静态产物至 `/app/static`，容器启动入口先执行 `alembic upgrade head`，再强制以 **`--workers 1`** 启动 `uvicorn`（严禁多 worker 导致 `APScheduler` 重复巡检）
-  - [ ] `docker-compose.yml`：映射 `8000:8000`、注入 `TZ=Asia/Shanghai` 与 `SUBRADAR_DATA_DIR=/app/data`、挂载 `./data:/app/data` 持久化卷并配置 `HEALTHCHECK`
-  - [ ] `start.bat`：Windows 双击/命令行一键启动入口（自动检测虚拟环境、执行迁移并启动服务）；`README.md` 包含项目定位、架构图、快速启动（本地脚本与 Docker Compose）、环境变量说明、安全设计（AES-256-GCM / SSRF / Local-First）与使用指南
+  - [x] 多阶段 `Dockerfile`：Stage 1 (`node:20-alpine`) 执行 `npm ci && npm run build`；Stage 2 (`python:3.11-slim`) 必装 `tzdata` 与 `ca-certificates`，拷贝前端静态产物至 `/app/static`，容器启动入口先执行 `alembic upgrade head`，再强制以 **`--workers 1`** 启动 `uvicorn`（严禁多 worker 导致 `APScheduler` 重复巡检）
+  - [x] `docker-compose.yml`：映射 `8000:8000`、注入 `TZ=Asia/Shanghai` 与 `SUBRADAR_DATA_DIR=/app/data`、挂载 `./data:/app/data` 持久化卷并配置 `HEALTHCHECK`
+  - [x] `start.bat`：Windows 双击/命令行一键启动入口（自动检测虚拟环境、执行迁移并启动服务）；`README.md` 包含项目定位、架构图、快速启动（本地脚本与 Docker Compose）、环境变量说明、安全设计（AES-256-GCM / SSRF / Local-First）与使用指南
 - **✅ 终极准出门禁**：全量 `pytest` 测试套件 100% 全绿、`ruff check backend` 零告警、前端 `npm run build` 后由 FastAPI 单端口（`8000`）托管访问 `/` 与直接刷新 `/probes` 等子路径 100% 正常（SPA Fallback 生效）
 - **🔖 本地提交**：`chore(m4.4): add single-container Docker delivery, start.bat and project README`（**M4 与 MVP 全量收官，推送 `origin/main` 并打标 `v1.0.0`**）

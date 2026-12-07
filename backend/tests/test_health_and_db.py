@@ -207,3 +207,26 @@ async def test_sqlite_pragmas_numeric_precision_and_fk_cascades(tmp_path: Path) 
         assert rem_alert.channel_id is None
 
     await test_engine.dispose()
+
+
+def test_single_port_spa_history_fallback_and_traversal_guard() -> None:
+    """验证前端构建后，FastAPI 单端口托管 `/` 及直接刷新 `/probes` 等 SPA 子路径返回 `index.html`，而未知 `/api/*` 与 `/uploads/*` 严格返回 404。"""
+    dist_index = REPO_ROOT / "frontend" / "dist" / "index.html"
+    if not dist_index.is_file():
+        pytest.skip("frontend/dist not built")
+
+    app = create_app()
+    with TestClient(app) as client:
+        for route in ("/", "/subscriptions", "/probes", "/inbox", "/settings"):
+            resp = client.get(route)
+            assert resp.status_code == 200
+            assert "<!doctype html>" in resp.text.lower()
+
+        bad_api = client.get("/api/v1/unknown-endpoint")
+        assert bad_api.status_code == 404
+
+        # 使用 URL 编码绕过 httpx 客户端自身的 URL 折叠，直接攻击服务端 /uploads/{filename:path} 目录穿越守卫
+        bad_upload = client.get("/uploads/%2e%2e/.env")
+        assert bad_upload.status_code == 404
+        missing_upload = client.get("/uploads/nonexistent_bg.png")
+        assert missing_upload.status_code == 404
