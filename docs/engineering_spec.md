@@ -817,7 +817,7 @@ M1 阶段开箱即内置以下 18 个模板（含标准分类、默认币种/周
 * **约定式提交格式（Conventional Commits）**：
   * 格式：`<type>(<scope>): <imperative summary>`
   * 标准 `type`：`feat`（新功能）、`fix`（缺陷修复）、`refactor`（重构）、`test`（测试补强）、`docs`（文档）、`chore`（构建/容器/杂项）。
-  * 标准 `scope`：`m0`、`m1.1`、`m1.2`、`m1.3`、`m2.1`、`m2.2`、`m2.3`、`m3.1`、`m3.2`、`m3.3`、`m3.4`、`m4.1`、`m4.2`、`m4.3`、`m4.4`。
+  * 标准 `scope`：`m0`、`m1.1`、`m1.2`、`m1.3`、`m2.1`、`m2.2`、`m2.3`、`m3.1`、`m3.2`、`m3.3`、`m3.4`、`m4.1`、`m4.2`、`m4.3`、`m4.4`、`m5.1`、`m5.2`、`m5.3`。
 * **安全防泄密红线**：每次 `git add` 前必须核验 `git status`，严禁将 `.env`、`data/*`（`!data/.gitkeep` 除外，严防泄露 `.master_key` 与 `subradar.db`）、`node_modules/`、`frontend/dist/`、`.venv/` 纳入版本库。
 
 ### 13.3 子步准出标准（Definition of Done, DoD）
@@ -844,3 +844,40 @@ M1 阶段开箱即内置以下 18 个模板（含标准分类、默认币种/周
 3. **`D-03` 订阅三态筛选与「已完成退订」止损闭环 `[已锁定]`**：仅 `active` 计入首页支出统计、30 天时间线与临期提醒；订阅管理页提供状态筛选（默认展示生效中），退订指南抽屉底部提供 **`[我已完成退订（标为已取消）]`** 快捷归档按钮。
 4. **`D-04` 全局预警初值与每日扫描调度时刻 `[已锁定]`**：全局域名/SSL 默认预警天数（14 天）仅作为新建探针表单初值，实际告警以单探针 `threshold_value` 为准；订阅临期扫描固定在 `Asia/Shanghai` 每日 `09:00` 执行，并在服务启动 30 秒后自动补扫一次防关机漏报。
 5. **`D-05` 单一真相源（SSOT）文档收敛 `[已锁定]`**：前期过渡草稿与过程扫描记录已全部清理归并，`docs/` 目录仅保留 **`docs/mvp_spec.md` + `docs/engineering_spec.md` + `docs/task.md` + `docs/prototype.html` + `docs/assets/`** 作为正式开发的唯一工程权威依据。
+
+---
+
+## 十四、跨三端原生桌面客户端与自动化发行规范（`M5` Tauri v2 + Python Sidecar） `[已锁定]`
+
+为使普通用户无需安装 Python / Node.js / Docker、无需打开浏览器，直接从 GitHub Releases 下载安装包即可像原生桌面软件一样运行（同时 100% 兼容现有 Web / Docker 单容器部署），制定以下工业级三端桌面封装规范：
+
+### 14.1 桌面双进程与动态端口架构（Tauri v2 + PyInstaller Sidecar）
+1. **双形态无损共存**：
+   * **Docker / Web 模式**：前端 `api.ts` 使用相对路径 `/api/v1/*`，由同源 FastAPI（`:8000`）单端口统一托管。
+   * **Desktop 原生桌面模式（Windows / macOS / Linux）**：由 Rust 编写的 **`Tauri v2`** 原生主进程打包内置 `frontend/dist` 静态资源（走 `tauri://localhost` 极速本地协议），同时在后台以隐藏子进程（`externalBin` Sidecar，零黑框命令行）拉起由 `PyInstaller` 冻结编译的 **`subradar-engine`** 独立可执行文件。
+2. **动态空闲端口分配与启动握手**：
+   * Tauri 主进程启动时通过 `TcpListener::bind("127.0.0.1:0")` 向操作系统申请一个 guaranteed 空闲回环端口 `{PORT}`（彻底杜绝用户电脑 `8000` 端口冲突导致软件打不开）。
+   * Tauri 将 `--port {PORT}` 与操作系统标准用户数据目录 `--data-dir {OS_APP_DATA_DIR}/data` 传递给 `subradar-engine` 边车进程，并通过 Tauri 初始化脚本注入 `window.__SUBRADAR_API_BASE__ = "http://127.0.0.1:{PORT}"`。
+   * 前端 `api.ts` 与上传图片 URL 解析器自动识别 `window.__SUBRADAR_API_BASE__`（未注入时默认为空串 `""`，零侵入保持 Web/Docker 100% 兼容）；后端 CORS 放行 `tauri://localhost` 与 `http://tauri.localhost` 源。
+   * Tauri 在后台轮询 `http://127.0.0.1:{PORT}/api/v1/health` 就绪后再平滑呈现主窗口（或结束启动骨架态），确保用户首屏绝不看到连接报错。
+
+### 14.2 操作系统标准数据隔离与系统托盘常驻（System Tray & Lifecycle）
+1. **程序与用户数据物理分离（升级覆盖安装零丢数据）**：
+   * 严禁将数据写入安装目录（如 `C:\Program Files` 或 `/Applications`）。Tauri 自动解析三端系统标准应用数据目录传给后端 `SUBRADAR_DATA_DIR`：
+     * **Windows**：`%APPDATA%\com.subradar.app\data`
+     * **macOS**：`~/Library/Application Support/com.subradar.app/data`
+     * **Linux**：`~/.local/share/com.subradar.app/data`
+2. **单实例锁与右下角/顶部菜单栏系统托盘常驻**：
+   * 集成 `tauri-plugin-single-instance`：用户重复双击桌面图标时，自动唤醒并置顶已运行的窗口，严禁拉起多个实例争抢 SQLite 锁。
+   * **关闭按钮最小化至托盘**：拦截主窗口 `CloseRequested` 事件——点击右上角 `×` 时隐藏窗口（`window.hide()`）退入系统托盘，后台 `subradar-engine` 与 `APScheduler` 定时探针巡检照常静默运行；托盘右键菜单提供 **`打开 SubRadar 主界面`** 与 **`彻底退出`**。
+   * **干净回收无僵尸进程**：当用户点击托盘「彻底退出」或系统关机退出应用时，Tauri 在 `RunEvent::Exit` 钩子中显式终止 `ChildCommand` 边车进程，绝不在宿主机残留孤儿 `subradar-engine` 进程。
+
+### 14.3 PyInstaller 冻结引擎与三端 CI/CD 矩阵发版规范
+1. **`subradar-engine` 独立冻结规范（`backend/sidecar_main.py` & `scripts/build_sidecar.py`）**：
+   * 冻结二进制内无需依赖外部 `alembic` CLI 命令：启动时在异步引擎上安全执行幂等 Schema 初始化/Alembic 编程式升级，随后直接调用 `uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, workers=1, log_config=None))` 启动单 Worker 服务。
+   * 产出的二进制按 Tauri v2 `externalBin` 规范自动附带 Rust Target Triple 后缀（如 `subradar-engine-x86_64-pc-windows-msvc.exe`、`subradar-engine-aarch64-apple-darwin`、`subradar-engine-x86_64-unknown-linux-gnu`）。
+2. **GitHub Actions 三端矩阵自动发版（`.github/workflows/release-desktop.yml`）**：
+   * 当推送 `v*` 标签（如 `v1.0.0`）或手动 `workflow_dispatch` 触发时，并行在 GitHub 官方托管机编译三大平台原生安装包并自动上传至 **GitHub Releases**：
+     * **Windows (`windows-latest`)**：产出 `SubRadar_x64-setup.exe`（NSIS 安装向导）与 `.msi`；
+     * **macOS (`macos-latest` & Intel)**：产出 `SubRadar_aarch64.dmg`（Apple Silicon）与 `SubRadar_x64.dmg`；
+     * **Linux (`ubuntu-22.04`)**：产出 `.deb` 与免安装通用的 `.AppImage`。

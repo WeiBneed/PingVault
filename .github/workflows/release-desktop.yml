@@ -1,0 +1,115 @@
+name: Release Desktop Apps (Windows / macOS / Linux)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Release tag name when triggered manually (e.g. v1.0.0)"
+        required: false
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-desktop:
+    name: Build ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Windows (x64)
+            os: windows-latest
+            rust_target: x86_64-pc-windows-msvc
+            tauri_args: ""
+
+          - label: macOS (Apple Silicon arm64)
+            os: macos-14
+            rust_target: aarch64-apple-darwin
+            tauri_args: "--target aarch64-apple-darwin"
+
+          - label: macOS (Intel x64)
+            os: macos-13
+            rust_target: x86_64-apple-darwin
+            tauri_args: "--target x86_64-apple-darwin"
+
+          - label: Linux (Ubuntu x64 .deb & .AppImage)
+            os: ubuntu-22.04
+            rust_target: x86_64-unknown-linux-gnu
+            tauri_args: ""
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux WebKitGTK & Tray system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libssl-dev \
+            pkg-config
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend & PyInstaller dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt pyinstaller>=6.11.0
+
+      - name: Build Python Sidecar binary (${{ matrix.rust_target }})
+        run: python scripts/build_sidecar.py --target-triple ${{ matrix.rust_target }}
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm --prefix frontend ci
+
+      - name: Setup Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - name: Rust Cargo cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Build Tauri v2 Desktop Installers & Upload to GitHub Release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag_name || 'v1.0.0' }}
+          releaseName: "SubRadar ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag_name || 'v1.0.0' }}"
+          releaseBody: |
+            ## SubRadar 原生桌面客户端下载指南（Local-First · 零外部依赖）
+
+            请根据您的操作系统选择下方对应的安装包下载：
+            - **Windows 10 / 11 (64位)**：下载 `SubRadar_*_x64-setup.exe`（推荐，双击按向导安装，支持右下角托盘常驻）或 `.msi`
+            - **macOS (Apple Silicon M1/M2/M3/M4)**：下载 `SubRadar_*_aarch64.dmg`
+            - **macOS (Intel 芯片)**：下载 `SubRadar_*_x64.dmg`
+              > *macOS 首次打开提示「无法验证开发者」时，请在访达 `/Applications` 中按住 Control 右键点击 SubRadar 选择「打开」，或在终端执行 `xattr -cr /Applications/SubRadar.app` 即可。*
+            - **Linux (Ubuntu / Debian / 通用发行版)**：下载 `.deb` 或免安装赋予执行权限即跑的 `.AppImage`
+          releaseDraft: false
+          prerelease: false
+          args: ${{ matrix.tauri_args }}
