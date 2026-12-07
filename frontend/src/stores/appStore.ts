@@ -4,7 +4,7 @@
 import { defineStore } from 'pinia'
 import { reactive, ref } from 'vue'
 import { fetchDashboardSummary, fetchHealth, fetchSettings } from '@/lib/api'
-import type { AppearanceConfig, HealthResponse, NavBadges } from '@/types/api'
+import type { AppearanceConfig, HealthResponse, NavBadges, SettingsRead } from '@/types/api'
 
 export const useAppStore = defineStore('app', () => {
   const badges = reactive<NavBadges>({
@@ -48,19 +48,30 @@ export const useAppStore = defineStore('app', () => {
     }
   }
 
+  /** 用新外观配置同步实时更新常驻 OceanBackground 层（不触发路由卸载，视频零中断）。 */
+  function applyAppearance(next: Partial<AppearanceConfig>): void {
+    if (next.bg_mode !== undefined) appearance.bg_mode = next.bg_mode
+    if (next.custom_bg_url !== undefined) appearance.custom_bg_url = next.custom_bg_url
+    if (next.brightness !== undefined) appearance.brightness = next.brightness
+    if (next.power_save !== undefined) appearance.power_save = next.power_save
+  }
+
+  /** 用完整 SettingsRead 水合全局状态仓。 */
+  function applySettingsSnapshot(s: SettingsRead): void {
+    aiConfigured.value = s.ai_configured
+    defaultInfraRemindDays.value = s.default_infra_remind_days || 14
+    defaultSpikeMultiplier.value = s.default_spike_multiplier || 3.0
+    applyAppearance(s.appearance)
+  }
+
   /** 拉取系统设置以同步 AI 是否已配置、全局默认预警初值及持久化深海外观参数。 */
-  async function loadSettings(): Promise<void> {
+  async function loadSettings(): Promise<SettingsRead | null> {
     try {
       const s = await fetchSettings()
-      aiConfigured.value = s.ai_configured
-      defaultInfraRemindDays.value = s.default_infra_remind_days || 14
-      defaultSpikeMultiplier.value = s.default_spike_multiplier || 3.0
-      appearance.bg_mode = s.appearance.bg_mode
-      appearance.custom_bg_url = s.appearance.custom_bg_url
-      appearance.brightness = s.appearance.brightness
-      appearance.power_save = s.appearance.power_save
+      applySettingsSnapshot(s)
+      return s
     } catch {
-      // 忽略首次未就绪异常
+      return null
     }
   }
 
@@ -100,6 +111,8 @@ export const useAppStore = defineStore('app', () => {
     importModalMode,
     setBadges,
     refreshBadges,
+    applyAppearance,
+    applySettingsSnapshot,
     loadSettings,
     openImportModal,
     closeImportModal,

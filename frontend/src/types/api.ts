@@ -338,3 +338,69 @@ export interface ProbeCheckAllResponse {
   warning_count: number
   error_count: number
 }
+
+export type NotificationChannelType = 'feishu' | 'dingtalk' | 'smtp'
+
+export interface NotificationChannelRead {
+  id: number
+  channel_type: NotificationChannelType | string
+  name: string
+  config_mask: string
+  masked_fields: Record<string, unknown>
+  is_enabled: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface NotificationChannelCreatePayload {
+  channel_type: NotificationChannelType
+  name: string
+  config: Record<string, unknown>
+  is_enabled?: boolean
+}
+
+export interface NotificationChannelUpdatePayload {
+  name?: string
+  config?: Record<string, unknown>
+  is_enabled?: boolean
+}
+
+export interface NotificationTestResponse {
+  sent: boolean
+  latency_ms: number
+}
+
+export interface SettingsUpdatePayload {
+  ai_base_url?: string
+  ai_model?: string
+  ai_api_key?: string
+  sub_remind_days?: number[]
+  default_infra_remind_days?: number
+  cooldown_hours?: number
+  default_spike_multiplier?: number
+  appearance?: Partial<AppearanceConfig>
+}
+
+export interface AiConnectivityTestPayload {
+  base_url?: string
+  model?: string
+  api_key?: string
+}
+
+export interface AiConnectivityTestResponse {
+  ok: boolean
+  latency_ms: number
+  model: string
+}
+
+export interface BackupImportResponse {
+  restored: boolean
+  schema_version: string
+  subscriptions_restored: number
+  pending_items_restored: number
+  probes_restored: number
+  notification_channels_restored: number
+  settings_restored: number
+  degraded_credentials_count: number
+  degraded_items: string[]
+}
