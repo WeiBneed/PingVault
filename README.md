@@ -6,6 +6,8 @@
 
 **Local-First 跨平台桌面客户端：个人数字订阅止损 × AI 余额/编程配额燃料表 × 域名/TLS 资产监控金库**
 
+**简体中文** · [English](README_EN.md)
+
 [![Latest Release](https://img.shields.io/github/v/release/hjbniubi/SubRadar?style=for-the-badge&logo=github&label=下载桌面客户端&color=22d3ee)](https://github.com/hjbniubi/SubRadar/releases/latest)
 [![Build Status](https://img.shields.io/github/actions/workflow/status/hjbniubi/SubRadar/ci.yml?branch=main&style=for-the-badge&logo=githubactions&label=CI)](https://github.com/hjbniubi/SubRadar/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-34d399?style=for-the-badge)](LICENSE)
@@ -17,6 +19,16 @@
 ---
 
 **PingVault** 是一款基于 **Tauri v2** 构建的本地优先（Local-First）原生桌面软件。无需配置任何数据库或运行环境，双击安装即可运行并常驻系统托盘，所有账单与加密密钥 **100% 存储在您自己的电脑本地磁盘**，绝不上传云端。
+
+<div align="center">
+  <img src="assets/preview-dashboard.png" width="92%" alt="PingVault 冰川晴空液态玻璃总览大盘" />
+  <br />
+  <sub>▲ 冰川晴空液态玻璃总览大盘：多币种月度/年度支出翻页看板、近期扣费倒计时与消费构成</sub>
+  <br /><br />
+  <img src="assets/preview-probes.png" width="92%" alt="PingVault 21+ AI 与公有云资产探针监控台" />
+  <br />
+  <sub>▲ 21+ AI 余额 / 编程助手配额燃料表 / 公有云财务 / 域名与 SSL 证书探针监控台</sub>
+</div>
 
 ---
 
