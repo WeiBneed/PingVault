@@ -27,7 +27,7 @@ jobs:
             tauri_args: ""
 
           - label: macOS (Apple Silicon arm64)
-            os: macos-14
+            os: macos-15
             rust_target: aarch64-apple-darwin
             tauri_args: "--target aarch64-apple-darwin"
 
