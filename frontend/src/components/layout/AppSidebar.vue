@@ -84,10 +84,10 @@ function isActive(path: string): boolean {
             <span
               class="text-[11px] px-1.5 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-400/25 font-mono"
             >
-              Abyss
+              {{ appStore.isLightLiquidTheme ? 'Glass' : 'Abyss' }}
             </span>
           </div>
-          <div class="text-xs text-slate-400">深海数字资产雷达</div>
+          <div class="text-xs text-slate-400">本地数字资产雷达</div>
         </div>
       </RouterLink>
 
@@ -139,7 +139,9 @@ function isActive(path: string): boolean {
           {{ appStore.health?.status === 'ok' ? `v${appStore.health.version}` : 'SQLite' }}
         </span>
       </div>
-      <div class="text-slate-400 leading-relaxed">AES-256-GCM 加密 · 暗夜海洋毛玻璃</div>
+      <div class="text-slate-400 leading-relaxed">
+        AES-256-GCM 加密 · {{ appStore.isLightLiquidTheme ? '清爽液态玻璃' : '暗夜海洋毛玻璃' }}
+      </div>
     </div>
   </aside>
 </template>

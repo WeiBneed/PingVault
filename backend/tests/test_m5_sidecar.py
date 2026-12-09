@@ -175,6 +175,11 @@ def test_tauri_v2_manifest_capabilities_and_multiplatform_icons_integrity() -> N
     assert "__SUBRADAR_API_BASE__" in rs_source
     assert "WindowEvent::CloseRequested" in rs_source
     assert "RunEvent::Exit" in rs_source
+    assert "tauri_plugin_notification::init()" in rs_source
+    assert "/api/v1/notifications/desktop/drain" in rs_source
+
+    cap_data = json.loads(cap_path.read_text(encoding="utf-8"))
+    assert "notification:default" in cap_data["permissions"]
 
 
 def test_github_actions_desktop_release_and_ci_workflows_exist() -> None:

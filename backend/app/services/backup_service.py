@@ -471,7 +471,8 @@ async def reset_custom_background(
     prev_url_row = await session.get(AppSetting, "appearance.custom_bg_url")
     old_url = prev_url_row.value if prev_url_row else ""
 
-    await _upsert_setting_row(session, "appearance.bg_mode", "video")
+    await _upsert_setting_row(session, "appearance.bg_mode", "liquid_glass")
+    await _upsert_setting_row(session, "appearance.theme_preset", "glacial_sky")
     await _upsert_setting_row(session, "appearance.custom_bg_url", "")
     await session.commit()
 
@@ -508,9 +509,9 @@ async def export_sanitized_backup(
         if row.key in _EXCLUDED_MACHINE_SETTING_KEYS:
             continue
         val = row.value
-        # 若原本处于 custom_image/custom_video，导出时归位为默认 video，避免异机指向不存在的本地文件
+        # 若原本处于 custom_image/custom_video，导出时归位为默认 liquid_glass，避免异机指向不存在的本地文件
         if row.key == "appearance.bg_mode" and val in ("custom_image", "custom_video"):
-            val = "video"
+            val = "liquid_glass"
         # 安全断言：加密配置项若非空必须以 v1: 密文前缀开头，绝不导出非加密明文
         if row.is_encrypted and val and not val.startswith("v1:"):
             continue
@@ -845,7 +846,7 @@ async def import_backup_payload(
             session.add(
                 Probe(
                     name=probe_name,
-                    probe_type=str(item.get("probe_type") or "deepseek")[:24],
+                    probe_type=str(item.get("probe_type") or "deepseek")[:32],
                     mode=probe_mode,
                     target=str(item.get("target") or "")[:512],
                     encrypted_secret=enc_secret_str,
@@ -867,7 +868,7 @@ async def import_backup_payload(
                 )
             )
 
-        # 5. 恢复通知渠道（试解密 encrypted_config，异机密钥不匹配安全降级）
+        # 5. 恢复通知渠道（试解密 encrypted_config，异机密钥不匹配安全降级；desktop 原生弹窗零敏感密钥免降级）
         channels_raw = payload.get("notification_channels", [])
         for idx, item in enumerate(channels_raw):
             if not isinstance(item, dict) or not str(item.get("name") or "").strip():
@@ -876,11 +877,20 @@ async def import_backup_payload(
                     message=f"通知渠道 #{idx + 1} 缺少名称",
                     status_code=400,
                 )
+            ch_type = str(item.get("channel_type") or "feishu")[:16]
             ch_name = str(item["name"]).strip()[:64]
             enc_cfg_str = str(item.get("encrypted_config") or "").strip()
             ch_enabled = bool(item.get("is_enabled", True))
 
-            if enc_cfg_str:
+            if ch_type == "desktop":
+                if enc_cfg_str:
+                    try:
+                        decrypt_str(enc_cfg_str, settings=cfg)
+                    except InvalidTag:
+                        enc_cfg_str = encrypt_str(json.dumps({"sound": True}), settings=cfg)
+                else:
+                    enc_cfg_str = encrypt_str(json.dumps({"sound": True}), settings=cfg)
+            elif enc_cfg_str:
                 try:
                     decrypt_str(enc_cfg_str, settings=cfg)
                 except InvalidTag:
@@ -892,7 +902,7 @@ async def import_backup_payload(
 
             session.add(
                 NotificationChannel(
-                    channel_type=str(item.get("channel_type") or "feishu")[:16],
+                    channel_type=ch_type,
                     name=ch_name,
                     encrypted_config=enc_cfg_str,
                     config_mask=str(item.get("config_mask") or "需重新填写配置")[:128],

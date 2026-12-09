@@ -11,6 +11,8 @@ from app.core.exceptions import SSRFBlockedError
 
 # 运营商级 NAT 私有地址段（RFC 6598）
 _CGNAT_NETWORK = ipaddress.ip_network("100.64.0.0/10")
+# 本地桌面代理软件（Clash / Mihomo / sing-box / Surge TUN 模式）使用的 RFC 2544 Fake-IP 虚拟网段
+_PROXY_FAKE_IP_NETWORK = ipaddress.ip_network("198.18.0.0/15")
 _LOCAL_HOSTNAMES = frozenset({"localhost", "localhost.localdomain", "ip6-localhost", "ip6-loopback"})
 _ALLOWED_SCHEMES = frozenset({"http", "https"})
 
@@ -29,11 +31,15 @@ def _check_ip_allowed(
     *,
     allow_local: bool,
     field: str,
+    allow_proxy_fake_ip: bool = False,
 ) -> None:
     """校验单个解析出的 IP 是否安全。
 
-    注意：即使显式开启 allow_local=True（仅供本地 Ollama 视觉模型豁免），
-    云厂商元数据地址（169.254.169.254 等链路本地段）、多播与未指定地址依然永久拦截。
+    注意：
+    - 即使显式开启 allow_local=True（仅供本地 Ollama 视觉模型豁免），
+      云厂商元数据地址（169.254.169.254 等链路本地段）、多播与未指定地址依然永久拦截；
+    - 当 `allow_proxy_fake_ip=True`（仅限公网域名经本机 DNS 解析时，不包含裸 IP 字面量）时，
+      放行 RFC 2544 `198.18.0.0/15` 网段，兼容桌面端 Clash/Mihomo/sing-box TUN Fake-IP 代理模式。
     """
     if ip_obj.is_link_local:
         raise SSRFBlockedError(
@@ -47,6 +53,13 @@ def _check_ip_allowed(
         )
 
     if allow_local:
+        return
+
+    if (
+        allow_proxy_fake_ip
+        and isinstance(ip_obj, ipaddress.IPv4Address)
+        and ip_obj in _PROXY_FAKE_IP_NETWORK
+    ):
         return
 
     if ip_obj.is_loopback or ip_obj.is_private or (
@@ -168,7 +181,12 @@ async def validate_target_ssrf(
         sockaddr = info[4]
         raw_ip = str(sockaddr[0])
         ip_obj = _normalize_ip(raw_ip)
-        _check_ip_allowed(ip_obj, allow_local=allow_local, field=field)
+        _check_ip_allowed(
+            ip_obj,
+            allow_local=allow_local,
+            field=field,
+            allow_proxy_fake_ip=True,
+        )
         ip_str = str(ip_obj)
         if ip_str not in resolved_ips:
             resolved_ips.append(ip_str)

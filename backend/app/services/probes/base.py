@@ -139,6 +139,8 @@ class ProviderAdapter(ABC):
         resolved_currency = (
             "DAYS"
             if self.capabilities.mode == "infra"
+            else "PCT"
+            if self.capabilities.mode == "quota"
             else (context.currency or self.capabilities.default_currency).upper()
         )
         return ProbeResult(

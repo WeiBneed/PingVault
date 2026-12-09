@@ -172,10 +172,27 @@ async def get_system_settings(
                 pass
         return default
 
-    bg_mode_raw = (smap.get("appearance.bg_mode").value if "appearance.bg_mode" in smap else "video")
-    bg_mode = bg_mode_raw if bg_mode_raw in ("video", "static", "custom_image", "custom_video") else "video"
+    bg_mode_raw = (
+        smap.get("appearance.bg_mode").value if "appearance.bg_mode" in smap else "liquid_glass"
+    )
+    bg_mode = (
+        bg_mode_raw
+        if bg_mode_raw in ("liquid_glass", "video", "static", "custom_image", "custom_video")
+        else "liquid_glass"
+    )
+    preset_raw = (
+        smap.get("appearance.theme_preset").value
+        if "appearance.theme_preset" in smap
+        else "glacial_sky"
+    )
+    theme_preset = (
+        preset_raw
+        if preset_raw in ("glacial_sky", "mint_breeze", "twilight_crystal", "abyss_ocean")
+        else "glacial_sky"
+    )
+    default_brightness = 85 if theme_preset == "abyss_ocean" else 100
     custom_bg_url = smap["appearance.custom_bg_url"].value if "appearance.custom_bg_url" in smap else ""
-    brightness = max(40, min(115, _get_int("appearance.brightness", 85)))
+    brightness = max(40, min(115, _get_int("appearance.brightness", default_brightness)))
     power_save_raw = smap["appearance.power_save"].value if "appearance.power_save" in smap else "false"
 
     return SettingsRead(
@@ -189,6 +206,7 @@ async def get_system_settings(
         default_spike_multiplier=_get_float("alert.default_spike_multiplier", 3.0),
         appearance=AppearanceSchema(
             bg_mode=bg_mode,  # type: ignore[arg-type]
+            theme_preset=theme_preset,  # type: ignore[arg-type]
             custom_bg_url=custom_bg_url,
             brightness=brightness,
             power_save=power_save_raw.lower() == "true",
@@ -253,6 +271,8 @@ async def update_system_settings(
         app_upd = payload.appearance
         if app_upd.bg_mode is not None:
             await _upsert_app_setting(session, "appearance.bg_mode", app_upd.bg_mode)
+        if app_upd.theme_preset is not None:
+            await _upsert_app_setting(session, "appearance.theme_preset", app_upd.theme_preset)
         if app_upd.custom_bg_url is not None:
             await _upsert_app_setting(session, "appearance.custom_bg_url", app_upd.custom_bg_url)
         if app_upd.brightness is not None:

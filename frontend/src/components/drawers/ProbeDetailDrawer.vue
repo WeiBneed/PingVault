@@ -21,9 +21,22 @@ const PROBE_BADGE_MAP: Record<string, string> = {
   deepseek: 'Mode A · 官方余额',
   openrouter: 'Mode A · 官方余额',
   siliconflow: 'Mode A · 官方余额',
-  oneapi: 'Mode A · 中转余额',
+  moonshot: 'Mode A · 官方余额',
+  zhipu: 'Mode A · 官方余额',
+  oneapi: 'Mode A · 中转网关',
+  litellm: 'Mode A · 聚合网关',
+  aliyun_billing: '公有云 · 财务余额',
+  tencent_billing: '公有云 · 财务余额',
+  volcengine_billing: '公有云 · 财务余额',
+  vultr: '海外云 · 财务余额',
+  digitalocean: '海外云 · 当月账单',
   openai: 'Mode B · 当月消耗',
   anthropic: 'Mode B · 当月消耗',
+  claude_code: '燃料表 · 剩余配额',
+  github_copilot: '燃料表 · 剩余配额',
+  cursor_quota: '燃料表 · 剩余配额',
+  codex_cli: '燃料表 · 剩余配额',
+  custom_json: '自定义 · JSON 提取',
   rdap: 'RDAP · 域名到期',
   ssl: 'TLS · 证书到期',
 }
@@ -56,6 +69,7 @@ const chartStrokeColor = computed(() => {
   if (detail.value.last_status === 'error') return '#fb7185'
   if (detail.value.last_status === 'warning') return '#fbbf24'
   if (detail.value.mode === 'usage') return '#818cf8'
+  if (detail.value.mode === 'quota') return '#10b981'
   return '#22d3ee'
 })
 
@@ -70,6 +84,7 @@ const formattedPrimaryValue = computed(() => {
   const d = detail.value
   if (!d || d.last_value === null || d.last_value === undefined) return '--'
   if (d.mode === 'infra') return `${Math.round(d.last_value)}`
+  if (d.mode === 'quota' || d.currency === 'PCT') return `${d.last_value.toFixed(1)}%`
   return `${sym.value}${d.last_value.toFixed(2)}`
 })
 
@@ -97,11 +112,33 @@ const metaKvItems = computed<Array<{ label: string; value: string }>>(() => {
       if (m.hard_limit_usd !== undefined) items.push({ label: '令牌总额度', value: `${sym.value}${m.hard_limit_usd}` })
       if (m.used_usd !== undefined) items.push({ label: '已用额度', value: `${sym.value}${m.used_usd}` })
     }
+  } else if (d.mode === 'quota') {
+    if (m.five_hour_remaining_pct !== undefined) {
+      items.push({ label: '5h 窗口剩余', value: `${m.five_hour_remaining_pct}%` })
+    }
+    if (m.weekly_remaining_pct !== undefined) {
+      items.push({ label: '周窗口剩余', value: `${m.weekly_remaining_pct}%` })
+    }
+    if (m.quota_summary) {
+      items.push({ label: '额度明细', value: String(m.quota_summary) })
+    }
+    if (m.plan) {
+      items.push({ label: '订阅套餐', value: String(m.plan) })
+    }
+    if (m.reset_at) {
+      items.push({ label: '窗口重置时间', value: String(m.reset_at) })
+    }
   } else if (d.mode === 'infra') {
     if (m.issuer) items.push({ label: '证书颁发机构', value: String(m.issuer) })
     if (m.registrar) items.push({ label: '域名注册商', value: String(m.registrar) })
     if (m.expires_at) items.push({ label: '精确到期时间', value: formatFullIso(String(m.expires_at)) })
     if (m.is_self_signed === true) items.push({ label: '签名类型', value: '自签名证书' })
+  } else {
+    if (m.cash_balance !== undefined) items.push({ label: '现金余额', value: `${sym.value}${m.cash_balance}` })
+    if (m.voucher_balance !== undefined) items.push({ label: '代金券余额', value: `${sym.value}${m.voucher_balance}` })
+    if (m.give_balance !== undefined) items.push({ label: '赠送余额', value: `${sym.value}${m.give_balance}` })
+    if (m.raw_total !== undefined) items.push({ label: '总额度', value: `${sym.value}${m.raw_total}` })
+    if (m.raw_used !== undefined) items.push({ label: '已消耗', value: `${sym.value}${m.raw_used}` })
   }
   return items
 })
@@ -201,12 +238,15 @@ function formatLogTime(iso: string): string {
 function formatLogValue(log: ProbeHistoryLogItem): string {
   if (log.value === null || log.value === undefined) return '探测失败'
   if (detail.value?.mode === 'infra') return `${Math.round(log.value)} 天`
+  if (detail.value?.mode === 'quota' || detail.value?.currency === 'PCT') {
+    return `${log.value.toFixed(1)}%`
+  }
   return `${sym.value}${log.value.toFixed(2)}`
 }
 
 function formatLogDelta(log: ProbeHistoryLogItem): string {
-  if (!detail.value || detail.value.mode === 'infra') {
-    return log.status === 'ok' ? '正常' : log.status === 'warning' ? '临期' : '异常'
+  if (!detail.value || detail.value.mode === 'infra' || detail.value.mode === 'quota') {
+    return log.status === 'ok' ? '正常' : log.status === 'warning' ? '预警' : '异常'
   }
   if (log.is_recharged) return '充值入账'
   if (log.delta_cost === null || log.delta_cost === undefined) return '-'
@@ -282,9 +322,11 @@ function formatSpikeRuleDesc(d: ProbeDetailRead): string {
             {{
               detail.mode === 'usage'
                 ? '本月官方已消耗'
-                : detail.mode === 'balance'
-                  ? '当前官方余额'
-                  : '剩余有效期'
+                : detail.mode === 'quota'
+                  ? '当前窗口剩余配额'
+                  : detail.mode === 'balance'
+                    ? '当前官方余额'
+                    : '剩余有效期'
             }}
           </div>
           <div class="mt-1.5 flex items-baseline gap-1">
@@ -314,6 +356,7 @@ function formatSpikeRuleDesc(d: ProbeDetailRead): string {
             <template v-else-if="detail.mode === 'balance'">
               {{ detail.estimated_days_left !== null ? `约 ${detail.estimated_days_left.toFixed(1)} 天` : '消耗极低 / 待积累' }}
             </template>
+            <template v-else-if="detail.mode === 'quota'">≤ {{ detail.threshold_value }}%</template>
             <template v-else>{{ detail.threshold_value }} 天</template>
           </div>
           <div v-if="detail.daily_avg_cost !== null && detail.mode !== 'infra'" class="text-[11px] text-slate-400 mt-0.5">
@@ -360,7 +403,7 @@ function formatSpikeRuleDesc(d: ProbeDetailRead): string {
 
       <!-- Spike Protection Status Banner (Mode A & Mode B) -->
       <div
-        v-if="detail.mode !== 'infra'"
+        v-if="detail.mode === 'balance' || detail.mode === 'usage'"
         class="p-3.5 rounded-xl border border-white/10 bg-white/[0.03] flex items-center justify-between gap-3 text-xs"
       >
         <div class="min-w-0">

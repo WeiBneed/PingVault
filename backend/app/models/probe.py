@@ -28,9 +28,9 @@ class Probe(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
-    # 探针类型：deepseek / openrouter / siliconflow / oneapi / openai / anthropic / rdap / ssl
-    probe_type: Mapped[str] = mapped_column(String(24), nullable=False)
-    # 模式枚举：balance（Mode A）/ usage（Mode B）/ infra（域名与证书）
+    # 探针类型（如 deepseek / openrouter / moonshot / aliyun_billing / claude_code / custom_json 等）
+    probe_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    # 模式枚举：balance（Mode A）/ usage（Mode B）/ quota（燃料表剩余百分比）/ infra（域名与证书）
     mode: Mapped[str] = mapped_column(String(16), nullable=False)
     target: Mapped[str | None] = mapped_column(String(512), nullable=True, default="")
     # API Key / Admin Key 的 AES-256-GCM 密文（rdap/ssl 免凭证探针为 None）

@@ -43,9 +43,22 @@ const PROBE_BADGE_MAP: Record<string, string> = {
   deepseek: 'Mode A · 官方余额',
   openrouter: 'Mode A · 官方余额',
   siliconflow: 'Mode A · 官方余额',
-  oneapi: 'Mode A · 中转余额',
+  moonshot: 'Mode A · 官方余额',
+  zhipu: 'Mode A · 官方余额',
+  oneapi: 'Mode A · 中转网关',
+  litellm: 'Mode A · 聚合网关',
+  aliyun_billing: '公有云 · 财务余额',
+  tencent_billing: '公有云 · 财务余额',
+  volcengine_billing: '公有云 · 财务余额',
+  vultr: '海外云 · 财务余额',
+  digitalocean: '海外云 · 当月账单',
   openai: 'Mode B · 当月消耗',
   anthropic: 'Mode B · 当月消耗',
+  claude_code: '燃料表 · 剩余配额',
+  github_copilot: '燃料表 · 剩余配额',
+  cursor_quota: '燃料表 · 剩余配额',
+  codex_cli: '燃料表 · 剩余配额',
+  custom_json: '自定义 · JSON 提取',
   rdap: 'RDAP · 域名到期',
   ssl: 'TLS · 证书到期',
 }
@@ -79,12 +92,14 @@ const quickSsrfError = ref<string | null>(null)
 const tabs = computed(() => {
   const allCount = probes.value.length
   const balanceCount = probes.value.filter((p) => p.mode === 'balance').length
+  const quotaCount = probes.value.filter((p) => p.mode === 'quota').length
   const usageCount = probes.value.filter((p) => p.mode === 'usage').length
   const infraCount = probes.value.filter((p) => p.mode === 'infra').length
   return [
     { id: 'all' as ProbeTabId, label: `全部 (${allCount})` },
-    { id: 'balance' as ProbeTabId, label: `余额直查 Mode A (${balanceCount})` },
-    { id: 'usage' as ProbeTabId, label: `消耗量账单 Mode B (${usageCount})` },
+    { id: 'balance' as ProbeTabId, label: `余额直查 (${balanceCount})` },
+    { id: 'quota' as ProbeTabId, label: `编程配额 % (${quotaCount})` },
+    { id: 'usage' as ProbeTabId, label: `消耗账单 (${usageCount})` },
     { id: 'infra' as ProbeTabId, label: `域名与 SSL (${infraCount})` },
   ]
 })
@@ -286,6 +301,9 @@ function formatProbeFlipValue(probe: ProbeRead): string {
   if (probe.mode === 'infra') {
     return `${Math.round(probe.last_value)}`
   }
+  if (probe.mode === 'quota' || probe.currency === 'PCT') {
+    return `${probe.last_value.toFixed(1)}%`
+  }
   const sym = getCurrencySymbol(probe.currency)
   return `${sym}${probe.last_value.toFixed(2)}`
 }
@@ -294,6 +312,7 @@ function getSparklineColor(probe: ProbeRead): string {
   if (probe.last_status === 'error') return '#fb7185'
   if (probe.last_status === 'warning') return '#fbbf24'
   if (probe.mode === 'usage') return '#818cf8'
+  if (probe.mode === 'quota') return '#10b981'
   return '#22d3ee'
 }
 
@@ -306,7 +325,12 @@ function getProbeSubtitle(probe: ProbeRead): string {
     const extra = probe.meta?.issuer || probe.meta?.registrar
     return extra ? `${probe.target} · ${String(extra)}` : probe.target
   }
-  if (probe.probe_type === 'oneapi' && probe.target) {
+  if (probe.mode === 'quota') {
+    const src = probe.meta?.auth_source === 'local_cli' ? '本机 CLI 授权只读' : probe.secret_mask || '本地加密令牌'
+    const summary = probe.meta?.quota_summary ? ` · ${String(probe.meta.quota_summary)}` : ''
+    return `${src}${summary}`
+  }
+  if (probe.target) {
     return `${probe.target} · ${probe.secret_mask || '已加密'}`
   }
   return probe.secret_mask || 'AES-256-GCM 本地加密凭证'
@@ -575,9 +599,11 @@ onMounted(async () => {
                 {{
                   probe.mode === 'usage'
                     ? '本月官方已消耗'
-                    : probe.mode === 'balance'
-                      ? '官方实时剩余余额'
-                      : '距离到期'
+                    : probe.mode === 'quota'
+                      ? '当前窗口剩余配额'
+                      : probe.mode === 'balance'
+                        ? '官方实时剩余余额'
+                        : '距离到期'
                 }}
               </div>
               <div class="flex flex-wrap items-baseline gap-1.5">
@@ -595,8 +621,34 @@ onMounted(async () => {
                 </span>
               </div>
 
+              <!-- Coding Assistant Quota Fuel Bar -->
+              <div v-if="probe.mode === 'quota' && probe.last_value !== null" class="pt-1 space-y-1">
+                <div class="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+                  <div
+                    class="h-full rounded-full transition-all duration-300"
+                    :class="
+                      probe.last_value <= 10
+                        ? 'bg-rose-400'
+                        : probe.last_value <= probe.threshold_value
+                          ? 'bg-amber-400'
+                          : 'bg-emerald-400'
+                    "
+                    :style="{ width: `${Math.min(100, Math.max(0, probe.last_value))}%` }"
+                  />
+                </div>
+                <div class="text-[11px] text-slate-400 truncate">
+                  低配额预警线 {{ probe.threshold_value }}%
+                  <template v-if="probe.meta?.five_hour_remaining_pct !== undefined">
+                    · 5h 剩 {{ probe.meta.five_hour_remaining_pct }}%
+                  </template>
+                  <template v-if="probe.meta?.weekly_remaining_pct !== undefined">
+                    · 周剩 {{ probe.meta.weekly_remaining_pct }}%
+                  </template>
+                </div>
+              </div>
+
               <!-- Mode B Monthly Budget Bar -->
-              <div v-if="probe.mode === 'usage' && probe.monthly_budget" class="pt-1 space-y-1">
+              <div v-else-if="probe.mode === 'usage' && probe.monthly_budget" class="pt-1 space-y-1">
                 <div class="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
                   <div
                     class="h-full rounded-full transition-all duration-300"
@@ -620,7 +672,9 @@ onMounted(async () => {
                 预警阈值：{{
                   probe.mode === 'infra'
                     ? `${probe.threshold_value} 天`
-                    : `${getCurrencySymbol(probe.currency)}${probe.threshold_value.toFixed(2)}`
+                    : probe.mode === 'quota'
+                      ? `${probe.threshold_value}%`
+                      : `${getCurrencySymbol(probe.currency)}${probe.threshold_value.toFixed(2)}`
                 }}
                 <template v-if="probe.probe_type === 'deepseek' && probe.meta?.topped_up_balance !== undefined">
                   · 充 ¥{{ probe.meta.topped_up_balance }} / 赠 ¥{{ probe.meta.granted_balance ?? '0.00' }}
@@ -651,7 +705,7 @@ onMounted(async () => {
           <!-- Bottom Section: Spike Guard Pill + 20-Bar Heartbeats + Action Buttons -->
           <div class="space-y-2.5">
             <div
-              v-if="probe.mode !== 'infra'"
+              v-if="probe.mode === 'balance' || probe.mode === 'usage'"
               class="flex items-center justify-between text-[11px] px-2.5 py-1.5 rounded-lg bg-white/[0.04] border border-white/10 text-slate-300"
             >
               <span class="inline-flex items-center gap-1 truncate">

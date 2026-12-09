@@ -30,6 +30,7 @@ from app.services.notifications.base import (
     NotificationAdapter,
     NotificationDeliveryError,
 )
+from app.services.notifications.desktop import DesktopNotificationAdapter
 from app.services.notifications.dingtalk import DingTalkNotificationAdapter
 from app.services.notifications.feishu import FeishuNotificationAdapter
 from app.services.notifications.smtp_email import SmtpEmailNotificationAdapter
@@ -46,6 +47,7 @@ TRIAL_EXTRA_REMIND_DAYS = {3, 1, 0}
 NotificationAdapterFactory = Callable[[str], NotificationAdapter]
 
 _ADAPTER_REGISTRY: dict[str, type[NotificationAdapter]] = {
+    "desktop": DesktopNotificationAdapter,
     "feishu": FeishuNotificationAdapter,
     "dingtalk": DingTalkNotificationAdapter,
     "smtp": SmtpEmailNotificationAdapter,
@@ -58,7 +60,7 @@ def get_notification_adapter(channel_type: str) -> NotificationAdapter:
     if cls is None:
         raise AppException(
             code=ErrorCode.VALIDATION_ERROR,
-            message=f"不支持的通知渠道类型 `{channel_type}`，仅支持 feishu / dingtalk / smtp",
+            message=f"不支持的通知渠道类型 `{channel_type}`，仅支持 desktop / feishu / dingtalk / smtp",
             status_code=422,
             detail={"field": "channel_type"},
         )
@@ -76,8 +78,12 @@ def _mask_email_address(email: str) -> str:
 
 
 def build_channel_config_mask(channel_type: str, config: dict[str, Any]) -> str:
-    """生成渠道配置脱敏摘要（如 `https://open.feishu.cn/.../****9c2e` 或 `smtp.qq.com (u***@qq.com)`）。"""
+    """生成渠道配置脱敏摘要（如原生系统弹窗、`https://open.feishu.cn/.../****9c2e` 或 `smtp.qq.com (u***@qq.com)`）。"""
     ctype = channel_type.strip().lower()
+    if ctype == "desktop":
+        sound_desc = "已开启提示音" if bool(config.get("sound", True)) else "静音弹窗"
+        return f"Windows / macOS / Linux 原生系统通知中心（{sound_desc}）"
+
     if ctype in ("feishu", "dingtalk"):
         url_mask = mask_secret(str(config.get("webhook_url") or ""))
         if ctype == "dingtalk" and str(config.get("secret") or "").strip():
@@ -115,6 +121,10 @@ async def _validate_and_normalize_channel_config(
     """校验通知渠道配置结构、执行敏感字段留空合并，并对 Webhook / SMTP 主机做前置 SSRF 校验。"""
     ctype = channel_type.strip().lower()
     prev = existing_config or {}
+
+    if ctype == "desktop":
+        sound = bool(raw_config.get("sound") if raw_config.get("sound") is not None else prev.get("sound", True))
+        return {"sound": sound}
 
     if ctype == "feishu":
         in_url = raw_config.get("webhook_url")
@@ -230,8 +240,12 @@ def _decrypt_channel_config_safe(
     channel: NotificationChannel,
     cfg: Settings,
 ) -> tuple[dict[str, Any] | None, str | None]:
-    """解密渠道配置 JSON；若异机恢复密文为空或抛 `InvalidTag`，返回友好错误原因而不崩溃。"""
+    """解密渠道配置 JSON；若异机恢复密文为空或抛 `InvalidTag`，返回友好错误原因而不崩溃。
+    特殊豁免：`desktop` 原生系统弹窗渠道零敏感凭证，异机恢复密文为空或主密钥变更时直接回退默认 `{sound: True}` 免补填！
+    """
     if not channel.encrypted_config or not channel.encrypted_config.strip():
+        if channel.channel_type == "desktop":
+            return {"sound": True}, None
         return None, "该通知渠道凭证尚未补填（可能来自异机备份恢复），请重新编辑保存密钥"
     try:
         plain = decrypt_str(channel.encrypted_config, settings=cfg)
@@ -240,6 +254,8 @@ def _decrypt_channel_config_safe(
             return None, "通知渠道配置结构已损坏"
         return parsed, None
     except (InvalidTag, ValueError):
+        if channel.channel_type == "desktop":
+            return {"sound": True}, None
         return None, "本地主密钥无法解密该通知渠道凭证，请重新编辑填写 Webhook 或密码"
 
 
@@ -250,6 +266,11 @@ def build_safe_masked_fields(channel: NotificationChannel, cfg: Settings) -> dic
         return {"has_valid_credentials": False}
 
     ctype = channel.channel_type
+    if ctype == "desktop":
+        return {
+            "has_valid_credentials": True,
+            "sound": bool(parsed.get("sound", True)),
+        }
     if ctype == "feishu":
         return {
             "has_valid_credentials": True,

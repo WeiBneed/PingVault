@@ -30,6 +30,9 @@ from app.core.ssrf import validate_target_ssrf
 from app.models.probe import Probe, ProbeHistory
 from app.models.setting import AppSetting
 from app.schemas.probe import (
+    ProbeCatalogFieldOptionSchema,
+    ProbeCatalogFieldSchema,
+    ProbeCatalogItemSchema,
     ProbeCheckAllResponse,
     ProbeCreate,
     ProbeDetailRead,
@@ -40,7 +43,11 @@ from app.schemas.probe import (
     ProbeUpdate,
 )
 from app.services.probes.base import ProbeContext, ProviderAdapter
-from app.services.probes.registry import get_probe_adapter, get_probe_capabilities
+from app.services.probes.registry import (
+    get_probe_adapter,
+    get_probe_capabilities,
+    get_probe_catalog_entries,
+)
 from app.services.probes.spike_detector import (
     DEFAULT_SPIKE_MULTIPLIER,
     HistoryPoint,
@@ -57,7 +64,18 @@ SPARKLINE_WINDOW_SIZE = 8
 DETAIL_LOGS_LIMIT = 30
 
 # 用户可在表单 ext_config 中配置并持久化到 meta_json 的配置键名（与探测产出的动态元数据区分）
-_EXT_CONFIG_KEYS = ("oneapi_user_id", "quota_per_unit")
+_EXT_CONFIG_KEYS = (
+    "oneapi_user_id",
+    "quota_per_unit",
+    "use_local_cli_auth",
+    "custom_value_path",
+    "custom_subtract_path",
+    "custom_unit_divisor",
+    "custom_http_method",
+    "custom_auth_style",
+    "custom_auth_header",
+    "custom_request_body",
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -246,6 +264,61 @@ def _serialize_probe_card(probe: Probe, recent_rows_asc: list[ProbeHistory]) -> 
     )
 
 
+def list_probe_catalog_schemas() -> list[ProbeCatalogItemSchema]:
+    """将内置探针模板目录序列化为前端动态表单与分组选择器所需 Schema 列表。"""
+    items: list[ProbeCatalogItemSchema] = []
+    for entry in get_probe_catalog_entries():
+        caps = entry.capabilities
+        items.append(
+            ProbeCatalogItemSchema(
+                probe_type=entry.probe_type,
+                label=entry.label,
+                short_badge=entry.short_badge,
+                category=entry.category,
+                category_label=entry.category_label,
+                driver=entry.driver,
+                mode=caps.mode,  # type: ignore[arg-type]
+                balance_type=caps.balance_type,
+                default_currency=caps.default_currency,  # type: ignore[arg-type]
+                requires_secret=caps.requires_secret,
+                requires_target=caps.requires_target,
+                allow_target_override=entry.allow_target_override,
+                default_interval_min=caps.default_interval_min,
+                default_threshold=entry.default_threshold,
+                default_budget=entry.default_budget,
+                default_spike_limit=entry.default_spike_limit,
+                target_label=entry.target_label,
+                target_placeholder=entry.target_placeholder,
+                secret_label=entry.secret_label,
+                secret_placeholder=entry.secret_placeholder,
+                dual_ak_sk=entry.dual_ak_sk,
+                ak_label=entry.ak_label,
+                ak_placeholder=entry.ak_placeholder,
+                sk_label=entry.sk_label,
+                sk_placeholder=entry.sk_placeholder,
+                hint=entry.hint,
+                doc_url=entry.doc_url,
+                ext_fields=[
+                    ProbeCatalogFieldSchema(
+                        key=f.key,
+                        label=f.label,
+                        placeholder=f.placeholder,
+                        input_type=f.input_type,
+                        required=f.required,
+                        default_value=f.default_value,
+                        help_text=f.help_text,
+                        options=[
+                            ProbeCatalogFieldOptionSchema(value=opt_v, label=opt_l)
+                            for opt_v, opt_l in f.options
+                        ],
+                    )
+                    for f in entry.ext_fields
+                ],
+            )
+        )
+    return items
+
+
 async def list_probes(
     session: AsyncSession,
     *,
@@ -255,10 +328,10 @@ async def list_probes(
     stmt = select(Probe).order_by(Probe.id.asc())
     if mode and mode.strip():
         clean_mode = mode.strip().lower()
-        if clean_mode not in {"balance", "usage", "infra"}:
+        if clean_mode not in {"balance", "usage", "quota", "infra"}:
             raise AppException(
                 code=ErrorCode.VALIDATION_ERROR,
-                message="无效的探针模式筛选参数，仅支持 balance / usage / infra",
+                message="无效的探针模式筛选参数，仅支持 balance / usage / quota / infra",
                 status_code=422,
                 detail={"field": "mode"},
             )
@@ -357,6 +430,10 @@ def _evaluate_threshold_status(mode: str, value: Decimal, threshold: Decimal) ->
     """根据探针模式与用户配置的 `threshold_value` 判定健康/预警/危险状态。"""
     if mode == "balance":
         return "warning" if value < threshold else "ok"
+    if mode == "quota":
+        if value <= Decimal("0"):
+            return "error"
+        return "warning" if value <= threshold else "ok"
     if mode == "usage":
         return "warning" if value >= threshold else "ok"
     if mode == "infra":
@@ -425,6 +502,23 @@ def _build_alert_signals_on_success(
                     content=(
                         f"探针 `{probe.name}` 本月官方已消耗 {sym}{value:.2f}，"
                         f"已达到预警阈值 {sym}{probe.threshold_value:.2f}。"
+                    ),
+                )
+            )
+        elif probe.mode == "quota":
+            signals.append(
+                ProbeAlertSignal(
+                    probe_id=probe.id,
+                    probe_name=probe.name,
+                    probe_type=probe.probe_type,
+                    mode=probe.mode,
+                    event_key=f"probe:{probe.id}:low_balance",
+                    event_type="low_balance",
+                    level="critical" if value <= Decimal("0") else "warning",
+                    title=f"【SubRadar】编程助手配额不足预警：{probe.name}",
+                    content=(
+                        f"配额探针 `{probe.name}` 当前窗口剩余配额仅剩 {value:.1f}%，"
+                        f"已触及设定安全预警线 {probe.threshold_value:.1f}%。"
                     ),
                 )
             )
@@ -736,6 +830,8 @@ async def create_probe(
     resolved_currency = (
         "DAYS"
         if caps.mode == "infra"
+        else "PCT"
+        if caps.mode == "quota"
         else (payload.currency or caps.default_currency).upper()
     )
     interval_min = payload.check_interval_min or caps.default_interval_min
@@ -820,7 +916,7 @@ async def update_probe(
             probe.encrypted_secret = encrypt_str(candidate_secret, settings=cfg)
             probe.secret_mask = mask_secret(candidate_secret)
 
-    if payload.currency is not None and caps.mode != "infra":
+    if payload.currency is not None and caps.mode not in ("infra", "quota"):
         probe.currency = payload.currency.upper()
 
     if payload.threshold_value is not None:

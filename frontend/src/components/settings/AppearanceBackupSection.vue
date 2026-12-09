@@ -1,13 +1,15 @@
 <script setup lang="ts">
 /**
- * 设置中心分区 ④：深海外观自定义与数据安全备份（工程规范 §2.2 SettingsPage / §5.5 / §9.5 / prototype.html L1347-L1395）：
- * - 外观层：动态暗夜海浪 / 静态深海插画一键切换、上传本地图片（<=10MB）或视频（<=30MB）实时应用且切路由零中断、
- *   亮度滑块（40% ~ 115%）实时预览 + 落盘保存、省电模式开关、恢复默认背景；
+ * 设置中心分区 ④：液态玻璃主题模板库、自定义背景与数据安全备份（工程规范 §2.2 SettingsPage / §5.5 / §9.5）：
+ * - 外观层：内置 4 套高颜值主题缩略图卡片（冰川晴空·液态玻璃 / 薄荷冰晶·液态玻璃 / 暮云紫晶·液态玻璃 / 经典深海暗夜）一键切换、
+ *   实时动态流光折射开关、上传本地图片（<=10MB）或视频（<=30MB）实时应用且切路由零中断、
+ *   亮度滑块（40% ~ 115%）实时预览 + 落盘保存、省电模式开关、恢复默认液态玻璃主题；
  * - 数据层：一键加载 Demo 数据（409 DATA_NOT_EMPTY 二次确认追加）、导出脱敏 JSON 备份、
  *   导入 JSON 恢复（异机恢复捕获 degraded_credentials_count 时展示需补填凭证清单）、输入 `RESET` 二次校验清空数据。
  */
 import {
   AlertTriangle,
+  Check,
   Database,
   Download,
   ImagePlus,
@@ -29,11 +31,60 @@ import {
 } from '@/lib/api'
 import { useAppStore } from '@/stores/appStore'
 import { useToastStore } from '@/stores/toastStore'
-import type { BackupImportResponse, BgMode } from '@/types/api'
+import type { BackupImportResponse, BgMode, ThemePreset } from '@/types/api'
 
 const emit = defineEmits<{
   dataChanged: []
 }>()
+
+interface ThemeTemplateCard {
+  preset: ThemePreset
+  bgMode: BgMode
+  title: string
+  subtitle: string
+  previewImg: string
+  defaultBrightness: number
+  tag: string
+}
+
+const THEME_TEMPLATES: ThemeTemplateCard[] = [
+  {
+    preset: 'glacial_sky',
+    bgMode: 'liquid_glass',
+    title: '冰川晴空 · 液态玻璃',
+    subtitle: '干净清爽的冰蓝水晶丝带与透亮白玻璃折射（默认推荐）',
+    previewImg: '/assets/bg_liquid_glacial.jpg',
+    defaultBrightness: 100,
+    tag: '清爽推荐',
+  },
+  {
+    preset: 'mint_breeze',
+    bgMode: 'liquid_glass',
+    title: '薄荷冰晶 · 液态玻璃',
+    subtitle: '清透海盐薄荷绿与珠光白曲面玻璃，护眼舒缓',
+    previewImg: '/assets/bg_liquid_mint.jpg',
+    defaultBrightness: 100,
+    tag: '自然护眼',
+  },
+  {
+    preset: 'twilight_crystal',
+    bgMode: 'liquid_glass',
+    title: '暮云紫晶 · 液态玻璃',
+    subtitle: '柔和天青蓝紫棱镜色散光边，优雅灵动不沉闷',
+    previewImg: '/assets/bg_liquid_twilight.jpg',
+    defaultBrightness: 100,
+    tag: '棱镜色散',
+  },
+  {
+    preset: 'abyss_ocean',
+    bgMode: 'video',
+    title: '深海暗夜 · 经典动态海浪',
+    subtitle: '沉浸暗夜深海动态视频与荧光青玻璃面板',
+    previewImg: '/assets/bg_midnight_ocean.jpg',
+    defaultBrightness: 85,
+    tag: '暗夜模式',
+  },
+]
 
 const appStore = useAppStore()
 const toastStore = useToastStore()
@@ -52,16 +103,49 @@ const resetConfirmInput = ref('')
 // 异机备份恢复后若有因主密钥不同而安全降级的凭证，在此常驻提示用户补填
 const lastRestoreNotice = ref<BackupImportResponse | null>(null)
 
-async function handleSwitchBuiltinBgMode(mode: 'video' | 'static'): Promise<void> {
-  appStore.applyAppearance({ bg_mode: mode })
+function isTemplateSelected(tpl: ThemeTemplateCard): boolean {
+  if (appStore.appearance.bg_mode === 'custom_image' || appStore.appearance.bg_mode === 'custom_video') {
+    return false
+  }
+  return appStore.appearance.theme_preset === tpl.preset
+}
+
+async function handleSelectThemeTemplate(tpl: ThemeTemplateCard): Promise<void> {
+  appStore.applyAppearance({
+    bg_mode: tpl.bgMode,
+    theme_preset: tpl.preset,
+    brightness: tpl.defaultBrightness,
+  })
   savingAppearance.value = true
   try {
-    const saved = await updateSettings({ appearance: { bg_mode: mode } })
+    const saved = await updateSettings({
+      appearance: {
+        bg_mode: tpl.bgMode,
+        theme_preset: tpl.preset,
+        brightness: tpl.defaultBrightness,
+      },
+    })
+    appStore.applySettingsSnapshot(saved)
+    toastStore.push(`已应用主题模板「${tpl.title}」`, 'success', 2400)
+  } catch (err) {
+    toastStore.push(err instanceof Error ? err.message : '切换主题模板失败', 'error')
+  } finally {
+    savingAppearance.value = false
+  }
+}
+
+async function handleSwitchAbyssSubMode(mode: 'video' | 'static'): Promise<void> {
+  appStore.applyAppearance({ bg_mode: mode, theme_preset: 'abyss_ocean' })
+  savingAppearance.value = true
+  try {
+    const saved = await updateSettings({
+      appearance: { bg_mode: mode, theme_preset: 'abyss_ocean' },
+    })
     appStore.applySettingsSnapshot(saved)
     toastStore.push(
-      mode === 'video' ? '已切换为动态暗夜海浪视频背景' : '已切换为静态深海荧光插画背景',
+      mode === 'video' ? '已切换为动态暗夜海浪视频' : '已切换为静态深海插画',
       'info',
-      2400,
+      2200,
     )
   } catch (err) {
     toastStore.push(err instanceof Error ? err.message : '保存背景模式失败', 'error')
@@ -96,7 +180,7 @@ async function handleTogglePowerSave(e: Event): Promise<void> {
     const saved = await updateSettings({ appearance: { power_save: checked } })
     appStore.applySettingsSnapshot(saved)
     toastStore.push(
-      checked ? '已开启省电模式（自动暂停动态海浪视频）' : '已关闭省电模式',
+      checked ? '已开启省电模式（自动暂停动态流光与视频渲染）' : '已关闭省电模式（恢复动态液态流光）',
       'info',
       2400,
     )
@@ -143,7 +227,7 @@ async function handleResetDefaultBackground(): Promise<void> {
   try {
     const updatedApp = await resetCustomBackground()
     appStore.applyAppearance(updatedApp)
-    toastStore.push('已恢复为默认暗夜动态海浪背景', 'info')
+    toastStore.push('已恢复为默认「冰川晴空·液态玻璃」清爽主题', 'info')
   } catch (err) {
     toastStore.push(err instanceof Error ? err.message : '恢复默认背景失败', 'error')
   } finally {
@@ -253,66 +337,114 @@ async function handleResetAllBusinessData(): Promise<void> {
 
 function bgModeBadgeLabel(mode: BgMode): string {
   switch (mode) {
+    case 'liquid_glass':
+      return '清爽液态玻璃（动态折射）'
     case 'video':
-      return '默认动态海浪视频'
+      return '深海动态海浪视频'
     case 'static':
-      return '默认静态深海插画'
+      return '深海静态插画'
     case 'custom_image':
-      return '自定义本地图片'
+      return '自定义本地壁纸'
     case 'custom_video':
-      return '自定义本地视频'
+      return '自定义动态视频'
   }
 }
 </script>
 
 <template>
   <section class="glass-panel rounded-2xl p-6 space-y-6">
-    <!-- Part A: Ocean Appearance Customization -->
+    <!-- Part A: Liquid Glass Theme Templates & Custom Wallpaper -->
     <div class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 class="font-bold text-sm text-white flex items-center gap-2">
             <ImagePlus class="w-4 h-4 text-cyan-300" />
-            <span>深海外观自定义与省电控制</span>
+            <span>液态玻璃（Liquid Glass）主题模板与壁纸自定义</span>
           </h2>
           <p class="text-xs text-slate-400 mt-0.5">
-            背景层挂载于路由外部，切换全站 5 大页面全程不断流；自定义上传文件自动校验 Magic Bytes
+            点击下方预设卡片即可全站实时切换清爽液态玻璃或经典暗夜风格（右上角顶栏亦可随时快切对比）
           </p>
         </div>
-        <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-200 border border-cyan-400/25">
+        <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-200 border border-cyan-400/25 font-medium">
           {{ bgModeBadgeLabel(appStore.appearance.bg_mode) }}
         </span>
       </div>
 
-      <!-- Mode Switcher & Upload Buttons -->
-      <div class="flex flex-wrap items-center gap-2 text-xs">
+      <!-- Visual Theme Preset Gallery (4 Cards) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
         <button
+          v-for="tpl in THEME_TEMPLATES"
+          :key="tpl.preset"
           type="button"
-          class="px-3.5 py-2 rounded-lg border transition"
+          class="group text-left rounded-2xl border p-2.5 transition-all"
           :class="
-            appStore.appearance.bg_mode === 'video'
-              ? 'bg-white text-slate-950 border-white font-semibold'
-              : 'btn-secondary'
+            isTemplateSelected(tpl)
+              ? 'border-sky-400 ring-2 ring-sky-400/30 bg-white/20 shadow-md'
+              : 'border-white/15 bg-white/[0.04] hover:bg-white/10'
           "
           :disabled="savingAppearance"
-          @click="handleSwitchBuiltinBgMode('video')"
+          @click="handleSelectThemeTemplate(tpl)"
         >
-          动态暗夜海浪
+          <div class="relative h-24 w-full rounded-xl overflow-hidden border border-white/25 mb-2.5">
+            <img
+              :src="tpl.previewImg"
+              :alt="tpl.title"
+              class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            />
+            <span
+              class="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-semibold backdrop-blur-md"
+              :class="
+                tpl.preset === 'abyss_ocean'
+                  ? 'bg-slate-950/70 text-cyan-200 border border-cyan-400/30'
+                  : 'bg-white/80 text-sky-800 border border-white'
+              "
+            >
+              {{ tpl.tag }}
+            </span>
+            <span
+              v-if="isTemplateSelected(tpl)"
+              class="absolute top-2 right-2 w-5 h-5 rounded-full bg-sky-500 text-white flex items-center justify-center shadow"
+            >
+              <Check class="w-3 h-3 stroke-[3]" />
+            </span>
+          </div>
+          <div class="font-bold text-white truncate">{{ tpl.title }}</div>
+          <div class="text-[11px] text-slate-400 line-clamp-2 mt-0.5 leading-snug">
+            {{ tpl.subtitle }}
+          </div>
         </button>
+      </div>
 
-        <button
-          type="button"
-          class="px-3.5 py-2 rounded-lg border transition"
-          :class="
-            appStore.appearance.bg_mode === 'static'
-              ? 'bg-white text-slate-950 border-white font-semibold'
-              : 'btn-secondary'
-          "
-          :disabled="savingAppearance"
-          @click="handleSwitchBuiltinBgMode('static')"
-        >
-          静态深海插画
-        </button>
+      <!-- Optional Custom Upload & Abyss Video/Static Toggle -->
+      <div class="flex flex-wrap items-center gap-2 text-xs pt-1">
+        <template v-if="appStore.appearance.theme_preset === 'abyss_ocean'">
+          <button
+            type="button"
+            class="px-3 py-1.5 rounded-lg border transition"
+            :class="
+              appStore.appearance.bg_mode === 'video'
+                ? 'bg-white text-slate-950 border-white font-semibold'
+                : 'btn-secondary'
+            "
+            :disabled="savingAppearance"
+            @click="handleSwitchAbyssSubMode('video')"
+          >
+            动态海浪视频
+          </button>
+          <button
+            type="button"
+            class="px-3 py-1.5 rounded-lg border transition"
+            :class="
+              appStore.appearance.bg_mode === 'static'
+                ? 'bg-white text-slate-950 border-white font-semibold'
+                : 'btn-secondary'
+            "
+            :disabled="savingAppearance"
+            @click="handleSwitchAbyssSubMode('static')"
+          >
+            静态深海插画
+          </button>
+        </template>
 
         <input
           ref="bgFileInput"
@@ -328,7 +460,7 @@ function bgModeBadgeLabel(mode: BgMode): string {
           @click="bgFileInput?.click()"
         >
           <Upload class="w-3.5 h-3.5" />
-          <span>{{ uploadingBg ? '上传校验中...' : '上传本地图片 / 视频' }}</span>
+          <span>{{ uploadingBg ? '上传校验中...' : '上传自定义图片 / 视频壁纸' }}</span>
         </button>
 
         <button
@@ -339,7 +471,7 @@ function bgModeBadgeLabel(mode: BgMode): string {
           @click="handleResetDefaultBackground"
         >
           <RotateCcw class="w-3.5 h-3.5" />
-          <span>恢复默认背景</span>
+          <span>恢复默认液态玻璃</span>
         </button>
       </div>
 
@@ -347,7 +479,7 @@ function bgModeBadgeLabel(mode: BgMode): string {
       <div class="p-4 rounded-xl border border-white/10 bg-white/[0.03] space-y-3 text-xs">
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
-            <label class="text-slate-300 font-medium">背景亮度滤镜（实时预览，松手自动保存）</label>
+            <label class="text-slate-300 font-medium">背景通透亮度调节（实时预览，松手自动保存）</label>
             <span class="font-mono text-cyan-300 font-semibold">{{ appStore.appearance.brightness }}%</span>
           </div>
           <input
@@ -356,26 +488,26 @@ function bgModeBadgeLabel(mode: BgMode): string {
             max="115"
             step="1"
             :value="appStore.appearance.brightness"
-            class="w-full accent-cyan-400 cursor-pointer"
+            class="w-full accent-sky-500 cursor-pointer"
             @input="handleBrightnessLiveInput"
             @change="handleBrightnessCommit"
           />
           <div class="flex justify-between text-[10px] text-slate-500 font-mono">
-            <span>40% 深邃暗夜</span>
-            <span>85% 默认推荐</span>
-            <span>115% 高亮增强</span>
+            <span>40% 柔和降亮</span>
+            <span>100% 清爽原色</span>
+            <span>115% 通透高亮</span>
           </div>
         </div>
 
         <label class="flex items-center justify-between pt-2 border-t border-white/10 cursor-pointer">
           <div>
             <div class="font-medium text-slate-200">低功耗省电模式</div>
-            <div class="text-[11px] text-slate-400">开启后强制暂停动态视频渲染，降低笔记本离电 GPU 占用</div>
+            <div class="text-[11px] text-slate-400">开启后自动暂停液态玻璃动态流光折射与背景视频，保持纯静态零 GPU 占用</div>
           </div>
           <input
             type="checkbox"
             :checked="appStore.appearance.power_save"
-            class="w-4 h-4 rounded border-white/20 bg-slate-900 text-cyan-400"
+            class="w-4 h-4 rounded border-white/20 bg-slate-900 text-sky-500 accent-sky-500"
             @change="handleTogglePowerSave"
           />
         </label>

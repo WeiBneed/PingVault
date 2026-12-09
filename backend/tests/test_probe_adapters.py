@@ -123,9 +123,9 @@ def _generate_der_and_pem_cert(
 
 
 def test_registry_supports_all_eight_probe_types() -> None:
-    """验证注册表完整注册全部 8 类规范探针及模式分类。"""
+    """验证注册表完整保留原有 8 类核心探针位于前 8 项，同时纳管 V2 全生态扩展模板。"""
     supported = list_supported_probe_types()
-    assert supported == (
+    assert supported[:8] == (
         "deepseek",
         "openrouter",
         "siliconflow",
@@ -135,9 +135,27 @@ def test_registry_supports_all_eight_probe_types() -> None:
         "rdap",
         "ssl",
     )
+    assert len(supported) >= 21
+    for expected_new in (
+        "moonshot",
+        "zhipu",
+        "litellm",
+        "aliyun_billing",
+        "tencent_billing",
+        "volcengine_billing",
+        "claude_code",
+        "github_copilot",
+        "cursor_quota",
+        "codex_cli",
+        "custom_json",
+    ):
+        assert expected_new in supported
+
     assert get_probe_capabilities("deepseek").mode == "balance"
     assert get_probe_capabilities("openai").mode == "usage"
-    assert get_probe_capabilities("rdap").currency if hasattr(get_probe_capabilities("rdap"), "currency") else get_probe_capabilities("rdap").default_currency == "DAYS"
+    assert get_probe_capabilities("claude_code").mode == "quota"
+    assert get_probe_capabilities("claude_code").default_currency == "PCT"
+    assert get_probe_capabilities("rdap").default_currency == "DAYS"
 
     with pytest.raises(AppException) as exc_info:
         get_probe_adapter("unknown_vendor")

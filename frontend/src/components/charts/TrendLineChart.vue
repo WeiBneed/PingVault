@@ -41,7 +41,11 @@ const unitSymbol = computed(() => {
   return ''
 })
 
-const unitSuffix = computed(() => (props.currency === 'DAYS' ? '天' : ''))
+const unitSuffix = computed(() => {
+  if (props.currency === 'DAYS') return '天'
+  if (props.currency === 'PCT') return '%'
+  return ''
+})
 
 const chartData = computed(() => {
   const pts = props.points ?? []
@@ -134,12 +138,18 @@ function formatAxisTick(val: number): string {
   if (props.currency === 'DAYS') {
     return `${Math.round(val)}天`
   }
+  if (props.currency === 'PCT') {
+    return `${Math.round(val)}%`
+  }
   return `${unitSymbol.value}${Math.abs(val) >= 100 ? val.toFixed(0) : val.toFixed(1)}`
 }
 
 function formatValueText(val: number): string {
   if (props.currency === 'DAYS') {
     return `${Math.round(val)} 天`
+  }
+  if (props.currency === 'PCT') {
+    return `${val.toFixed(1)}%`
   }
   return `${unitSymbol.value}${val.toFixed(2)}`
 }

@@ -1,130 +1,62 @@
 <script setup lang="ts">
 /**
- * 新增 / 编辑资产探针动态表单弹窗（工程规范 §2.2 ProbeModal / §5.4 / §7.2 SSRF_BLOCKED / 附录 D-04）：
- * - 按 `probe_type` 实时切换 Mode A（官方余额）、Mode B（组织当月消耗账单）与 Infra（RDAP/TLS 免 Key 到期天数）专属字段；
- * - OneAPI 额外提供中转站 Base URL 与可选 User ID（附录 D-01 双模式），SiliconFlow 支持可选国际站 URL 覆盖；
- * - 域名/SSL 新建时自动预填全局 `defaultInfraRemindDays`（默认 14 天）；
- * - 编辑态 API Key 留空保持原加密凭证不变；
- * - 若后端返回 `400 SSRF_BLOCKED`，在目标 URL/域名输入框正下方常驻标红展示安全阻断原因，同时弹出红色 Toast。
+ * 新增 / 编辑资产探针动态目录驱动弹窗（M6 探针引擎 V2）：
+ * - 从 `GET /api/v1/probes/catalog` 动态获取全量 21+ 内置探针模板（带本地离线兜底），
+ *   按 7 大分组 Tab + 实时关键字搜索过滤，彻底告别前端硬编码；
+ * - 自动根据选中模板声明渲染：单密钥框、公有云双 `AccessKey ID / Secret` 框、自定义端点覆盖、
+ *   以及 `ext_fields`（如 OneAPI User ID、本机 CLI 授权开关、自定义 JSON 提取路径）；
+ * - 若后端返回 `400 SSRF_BLOCKED`，在目标 URL/域名输入框正下方常驻标红展示安全阻断原因并弹出红色 Toast。
  */
-import { AlertCircle, ShieldAlert, X } from 'lucide-vue-next'
-import { computed, reactive, ref, watch } from 'vue'
-import { ApiClientError, createProbe, updateProbe } from '@/lib/api'
+import { AlertCircle, ExternalLink, Search, ShieldAlert, X } from 'lucide-vue-next'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { ApiClientError, createProbe, fetchProbeCatalog, updateProbe } from '@/lib/api'
 import { useAppStore } from '@/stores/appStore'
 import { useToastStore } from '@/stores/toastStore'
-import type { ProbeCurrency, ProbeMode, ProbeRead, ProbeType } from '@/types/api'
+import type { ProbeCatalogItem, ProbeCurrency, ProbeRead, ProbeType } from '@/types/api'
 
-interface ProbeTypeMeta {
-  type: ProbeType
-  label: string
-  mode: ProbeMode
-  defaultCurrency: ProbeCurrency
-  defaultThreshold: number
-  defaultBudget: number | null
-  defaultSpikeLimit: number | null
-  defaultInterval: number
-  secretPlaceholder: string
-  hint: string
-}
-
-const PROBE_TYPES: ProbeTypeMeta[] = [
+const FALLBACK_CATALOG: ProbeCatalogItem[] = [
   {
-    type: 'deepseek',
+    probe_type: 'deepseek',
     label: 'DeepSeek 官方余额',
+    short_badge: 'Mode A · 官方余额',
+    category: 'ai_balance',
+    category_label: 'AI 模型余额',
+    driver: 'native',
     mode: 'balance',
-    defaultCurrency: 'CNY',
-    defaultThreshold: 10,
-    defaultBudget: null,
-    defaultSpikeLimit: 20,
-    defaultInterval: 60,
-    secretPlaceholder: 'sk-xxxxxxxxxxxxxxxx',
-    hint: 'Mode A 余额直查：查询 /user/balance 实时余额并自动拆分充值额与赠金。',
-  },
-  {
-    type: 'openrouter',
-    label: 'OpenRouter 余额',
-    mode: 'balance',
-    defaultCurrency: 'USD',
-    defaultThreshold: 5,
-    defaultBudget: null,
-    defaultSpikeLimit: 10,
-    defaultInterval: 60,
-    secretPlaceholder: 'sk-or-v1-xxxxxxxxxxxxxxxx',
-    hint: 'Mode A 余额直查：通过 /api/v1/credits 精确计算剩余可用美元额度。',
-  },
-  {
-    type: 'siliconflow',
-    label: '硅基流动 (SiliconFlow)',
-    mode: 'balance',
-    defaultCurrency: 'CNY',
-    defaultThreshold: 15,
-    defaultBudget: null,
-    defaultSpikeLimit: 25,
-    defaultInterval: 60,
-    secretPlaceholder: 'sk-xxxxxxxxxxxxxxxx',
-    hint: 'Mode A 余额直查：默认连接国内站 api.siliconflow.cn，可选覆盖为国际站。',
-  },
-  {
-    type: 'oneapi',
-    label: 'OneAPI / NewAPI 中转站',
-    mode: 'balance',
-    defaultCurrency: 'USD',
-    defaultThreshold: 5,
-    defaultBudget: null,
-    defaultSpikeLimit: 15,
-    defaultInterval: 60,
-    secretPlaceholder: 'sk-xxxx 或系统访问令牌',
-    hint: 'Mode A 双模式：留空 User ID 查令牌额度；填写 User ID 则查账户总钱包真实余额。',
-  },
-  {
-    type: 'openai',
-    label: 'OpenAI 组织账单',
-    mode: 'usage',
-    defaultCurrency: 'USD',
-    defaultThreshold: 80,
-    defaultBudget: 100,
-    defaultSpikeLimit: 15,
-    defaultInterval: 60,
-    secretPlaceholder: 'sk-admin-xxxxxxxxxxxxxxxx',
-    hint: 'Mode B 消耗账单：普通推理 Key 无权查账单，必须填写组织级只读 Admin Key (sk-admin-)。',
-  },
-  {
-    type: 'anthropic',
-    label: 'Anthropic 组织账单',
-    mode: 'usage',
-    defaultCurrency: 'USD',
-    defaultThreshold: 80,
-    defaultBudget: 100,
-    defaultSpikeLimit: 15,
-    defaultInterval: 60,
-    secretPlaceholder: 'sk-ant-admin01-xxxxxxxxxxxxxxxx',
-    hint: 'Mode B 消耗账单：调用 /v1/organizations/cost_report，需使用组织级 Admin Key (sk-ant-admin)。',
-  },
-  {
-    type: 'rdap',
-    label: '域名到期 (RDAP)',
-    mode: 'infra',
-    defaultCurrency: 'DAYS',
-    defaultThreshold: 14,
-    defaultBudget: null,
-    defaultSpikeLimit: null,
-    defaultInterval: 720,
-    secretPlaceholder: '',
-    hint: '免凭证探测：自动提取注册根域名并通过 IANA RDAP 注册局查询精确到期剩余天数。',
-  },
-  {
-    type: 'ssl',
-    label: 'TLS / SSL 证书到期',
-    mode: 'infra',
-    defaultCurrency: 'DAYS',
-    defaultThreshold: 14,
-    defaultBudget: null,
-    defaultSpikeLimit: null,
-    defaultInterval: 720,
-    secretPlaceholder: '',
-    hint: '免凭证探测：异步 TLS SNI 握手提取 X.509 证书，即使已过期或自签名也能算出精确负天数。',
+    balance_type: 'official',
+    default_currency: 'CNY',
+    requires_secret: true,
+    requires_target: false,
+    allow_target_override: false,
+    default_interval_min: 60,
+    default_threshold: 10,
+    default_budget: null,
+    default_spike_limit: 20,
+    target_label: '',
+    target_placeholder: '',
+    secret_label: 'API Key / 访问凭证',
+    secret_placeholder: 'sk-xxxxxxxxxxxxxxxx',
+    dual_ak_sk: false,
+    ak_label: 'AccessKey ID',
+    ak_placeholder: '',
+    sk_label: 'AccessKey Secret',
+    sk_placeholder: '',
+    hint: '查询 DeepSeek /user/balance 官方实时余额并自动拆分充值额与赠金。',
+    doc_url: 'https://platform.deepseek.com/usage',
+    ext_fields: [],
   },
 ]
+
+const CATEGORY_ORDER = [
+  { id: 'all', label: '全部模板' },
+  { id: 'ai_balance', label: 'AI 模型余额' },
+  { id: 'coding_quota', label: '编程助手配额' },
+  { id: 'cloud_billing', label: '公有云财务' },
+  { id: 'gateway', label: '中转与网关' },
+  { id: 'org_usage', label: '组织月账单' },
+  { id: 'infra', label: '域名与 SSL' },
+  { id: 'custom', label: '自定义 JSON' },
+] as const
 
 const props = defineProps<{
   open: boolean
@@ -141,6 +73,10 @@ const emit = defineEmits<{
 const appStore = useAppStore()
 const toastStore = useToastStore()
 
+const catalog = ref<ProbeCatalogItem[]>(FALLBACK_CATALOG)
+const selectedCategory = ref<string>('all')
+const searchQuery = ref('')
+
 const saving = ref(false)
 const generalError = ref<string | null>(null)
 const targetSsrfError = ref<string | null>(null)
@@ -152,6 +88,8 @@ const form = reactive({
   probe_type: 'deepseek' as ProbeType,
   target: '',
   secret: '',
+  ak_id: '',
+  ak_secret: '',
   currency: 'CNY' as ProbeCurrency,
   threshold_value: 10,
   monthly_budget: 100 as number | null,
@@ -159,40 +97,92 @@ const form = reactive({
   spike_enabled: true,
   is_enabled: true,
   check_interval_min: 60,
-  oneapi_user_id: '',
+  ext_values: {} as Record<string, string>,
 })
 
-const currentMeta = computed<ProbeTypeMeta>(() => {
-  return PROBE_TYPES.find((m) => m.type === form.probe_type) ?? PROBE_TYPES[0]!
+async function ensureCatalogLoaded(): Promise<void> {
+  try {
+    const items = await fetchProbeCatalog()
+    if (items.length > 0) {
+      catalog.value = items
+    }
+  } catch {
+    // 保留离线兜底目录不阻断弹窗打开
+  }
+}
+
+onMounted(() => {
+  void ensureCatalogLoaded()
+})
+
+const currentMeta = computed<ProbeCatalogItem>(() => {
+  return catalog.value.find((m) => m.probe_type === form.probe_type) ?? catalog.value[0]!
+})
+
+const filteredCatalog = computed<ProbeCatalogItem[]>(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  return catalog.value.filter((item) => {
+    if (selectedCategory.value !== 'all' && item.category !== selectedCategory.value) {
+      return false
+    }
+    if (!q) return true
+    return (
+      item.label.toLowerCase().includes(q) ||
+      item.probe_type.toLowerCase().includes(q) ||
+      item.category_label.toLowerCase().includes(q) ||
+      item.hint.toLowerCase().includes(q)
+    )
+  })
 })
 
 const isModeA = computed(() => currentMeta.value.mode === 'balance')
 const isModeB = computed(() => currentMeta.value.mode === 'usage')
+const isQuota = computed(() => currentMeta.value.mode === 'quota')
 const isInfra = computed(() => currentMeta.value.mode === 'infra')
+const supportsSpikeGuard = computed(() => isModeA.value || isModeB.value)
+
 const showTargetField = computed(
-  () =>
-    form.probe_type === 'oneapi' ||
-    form.probe_type === 'siliconflow' ||
-    form.probe_type === 'rdap' ||
-    form.probe_type === 'ssl',
+  () => currentMeta.value.requires_target || currentMeta.value.allow_target_override,
 )
-const isTargetRequired = computed(
-  () => form.probe_type === 'oneapi' || form.probe_type === 'rdap' || form.probe_type === 'ssl',
-)
-const allowCurrencySwitch = computed(
-  () => form.probe_type === 'oneapi' || form.probe_type === 'siliconflow',
-)
+const isTargetRequired = computed(() => currentMeta.value.requires_target)
+
+const allowCurrencySwitch = computed(() => {
+  const t = form.probe_type
+  return (
+    t === 'oneapi' ||
+    t === 'siliconflow' ||
+    t === 'moonshot' ||
+    t === 'litellm' ||
+    t === 'custom_json'
+  )
+})
+
+function initExtDefaults(meta: ProbeCatalogItem, existingMeta?: Record<string, unknown>): void {
+  const nextExt: Record<string, string> = {}
+  for (const field of meta.ext_fields) {
+    const fromExisting = existingMeta?.[field.key]
+    if (fromExisting !== undefined && fromExisting !== null && String(fromExisting) !== '') {
+      nextExt[field.key] = String(fromExisting)
+    } else {
+      nextExt[field.key] = field.default_value ?? ''
+    }
+  }
+  form.ext_values = nextExt
+}
 
 function applyTypeDefaults(type: ProbeType): void {
-  const meta = PROBE_TYPES.find((m) => m.type === type) ?? PROBE_TYPES[0]!
-  form.probe_type = type
-  form.currency = meta.defaultCurrency
+  const meta = catalog.value.find((m) => m.probe_type === type) ?? catalog.value[0]!
+  form.probe_type = meta.probe_type
+  form.currency = meta.default_currency
   form.threshold_value =
-    meta.mode === 'infra' ? appStore.defaultInfraRemindDays || 14 : meta.defaultThreshold
-  form.monthly_budget = meta.defaultBudget
-  form.hourly_spike_limit = meta.defaultSpikeLimit
-  form.spike_enabled = meta.mode !== 'infra'
-  form.check_interval_min = meta.defaultInterval
+    meta.mode === 'infra' ? appStore.defaultInfraRemindDays || 14 : meta.default_threshold
+  form.monthly_budget = meta.default_budget
+  form.hourly_spike_limit = meta.default_spike_limit
+  form.spike_enabled = meta.mode === 'balance' || meta.mode === 'usage'
+  form.check_interval_min = meta.default_interval_min
+  form.ak_id = ''
+  form.ak_secret = ''
+  initExtDefaults(meta)
   targetSsrfError.value = null
   generalError.value = null
 }
@@ -200,36 +190,46 @@ function applyTypeDefaults(type: ProbeType): void {
 function resetForm(): void {
   targetSsrfError.value = null
   generalError.value = null
+  searchQuery.value = ''
 
   if (props.initialData) {
     const p = props.initialData
+    const matched = catalog.value.find((m) => m.probe_type === p.probe_type) ?? catalog.value[0]!
+    selectedCategory.value = 'all'
     form.name = p.name
     form.probe_type = (p.probe_type as ProbeType) || 'deepseek'
     form.target = p.target || ''
     form.secret = ''
-    form.currency = (p.currency as ProbeCurrency) || 'CNY'
+    form.ak_id = ''
+    form.ak_secret = ''
+    form.currency = (p.currency as ProbeCurrency) || matched.default_currency
     form.threshold_value = p.threshold_value
     form.monthly_budget = p.monthly_budget
     form.hourly_spike_limit = p.hourly_spike_limit
     form.spike_enabled = p.spike_enabled
     form.is_enabled = p.is_enabled
     form.check_interval_min = p.check_interval_min
-    form.oneapi_user_id = String(p.meta?.oneapi_user_id ?? '')
+    initExtDefaults(matched, p.meta)
   } else {
+    selectedCategory.value = 'all'
     const startType = props.presetType ?? 'deepseek'
     form.name = props.presetTarget ? props.presetTarget.trim() : ''
     form.target = props.presetTarget ? props.presetTarget.trim() : ''
     form.secret = ''
+    form.ak_id = ''
+    form.ak_secret = ''
     form.is_enabled = true
-    form.oneapi_user_id = ''
     applyTypeDefaults(startType)
   }
 }
 
 watch(
   () => props.open,
-  (isOpen) => {
+  async (isOpen) => {
     if (isOpen) {
+      if (catalog.value.length <= 1) {
+        await ensureCatalogLoaded()
+      }
       resetForm()
     }
   },
@@ -240,41 +240,76 @@ function handleSelectType(type: ProbeType): void {
   if (isEditMode.value) return
   const prevTarget = form.target
   applyTypeDefaults(type)
-  if (!isTargetRequired.value && type !== 'siliconflow') {
+  if (!showTargetField.value) {
     form.target = ''
   } else {
     form.target = prevTarget
   }
 }
 
+function toggleExtCheckbox(key: string, checked: boolean): void {
+  form.ext_values[key] = checked ? 'true' : 'false'
+}
+
 async function handleSubmit(): Promise<void> {
   generalError.value = null
   targetSsrfError.value = null
 
+  const meta = currentMeta.value
   const cleanName = form.name.trim()
   const cleanTarget = form.target.trim()
-  const cleanSecret = form.secret.trim()
+
+  let cleanSecret = form.secret.trim()
+  if (meta.dual_ak_sk) {
+    const ak = form.ak_id.trim()
+    const sk = form.ak_secret.trim()
+    if (ak || sk) {
+      if (!ak || !sk) {
+        generalError.value = `请同时填写完整的 ${meta.ak_label} 与 ${meta.sk_label}`
+        return
+      }
+      cleanSecret = `${ak}:${sk}`
+    } else {
+      cleanSecret = ''
+    }
+  }
 
   if (!cleanName) {
     generalError.value = '请填写探针显示名称'
     return
   }
   if (isTargetRequired.value && !cleanTarget) {
-    targetSsrfError.value =
-      form.probe_type === 'oneapi' ? '请填写 OneAPI / NewAPI 站点 Base URL' : '请填写要探测的目标公网域名'
+    targetSsrfError.value = meta.target_label
+      ? `请填写 ${meta.target_label}`
+      : '请填写目标地址或公网域名'
     return
   }
-  if (!isInfra.value && !isEditMode.value && !cleanSecret) {
-    generalError.value = isModeB.value ? '请填写组织级只读 Admin API Key' : '请填写有效的 API Key'
+  if (meta.requires_secret && !isEditMode.value && !cleanSecret) {
+    generalError.value = meta.dual_ak_sk
+      ? `请填写 ${meta.ak_label} 与 ${meta.sk_label}`
+      : `请填写有效的 ${meta.secret_label}`
     return
+  }
+
+  for (const field of meta.ext_fields) {
+    if (field.required && !(form.ext_values[field.key] || '').trim()) {
+      generalError.value = `请填写必填项：${field.label}`
+      return
+    }
   }
 
   saving.value = true
   try {
     const extConfig: Record<string, unknown> = {}
-    if (form.probe_type === 'oneapi') {
-      extConfig.oneapi_user_id = form.oneapi_user_id.trim()
+    for (const field of meta.ext_fields) {
+      extConfig[field.key] = (form.ext_values[field.key] ?? '').trim()
     }
+
+    const resolvedCurrency: ProbeCurrency = isInfra.value
+      ? 'DAYS'
+      : isQuota.value
+        ? 'PCT'
+        : form.currency
 
     let saved: ProbeRead
     if (isEditMode.value && props.initialData) {
@@ -282,17 +317,17 @@ async function handleSubmit(): Promise<void> {
         name: cleanName,
         target: showTargetField.value ? cleanTarget : '',
         secret: cleanSecret || null,
-        currency: isInfra.value ? 'DAYS' : form.currency,
+        currency: resolvedCurrency,
         threshold_value: Number(form.threshold_value),
         monthly_budget: isModeB.value && form.monthly_budget !== null ? Number(form.monthly_budget) : null,
         hourly_spike_limit:
-          !isInfra.value && form.hourly_spike_limit !== null && form.hourly_spike_limit > 0
+          supportsSpikeGuard.value && form.hourly_spike_limit !== null && form.hourly_spike_limit > 0
             ? Number(form.hourly_spike_limit)
             : null,
-        spike_enabled: !isInfra.value ? form.spike_enabled : false,
+        spike_enabled: supportsSpikeGuard.value ? form.spike_enabled : false,
         is_enabled: form.is_enabled,
         check_interval_min: Number(form.check_interval_min),
-        ext_config: form.probe_type === 'oneapi' ? extConfig : undefined,
+        ext_config: meta.ext_fields.length > 0 ? extConfig : undefined,
       })
       toastStore.push(`已更新探针「${saved.name}」`, 'success')
     } else {
@@ -300,21 +335,21 @@ async function handleSubmit(): Promise<void> {
         name: cleanName,
         probe_type: form.probe_type,
         target: showTargetField.value ? cleanTarget : '',
-        secret: isInfra.value ? null : cleanSecret,
-        currency: isInfra.value ? 'DAYS' : form.currency,
+        secret: isInfra.value ? null : cleanSecret || null,
+        currency: resolvedCurrency,
         threshold_value: Number(form.threshold_value),
         monthly_budget: isModeB.value && form.monthly_budget !== null ? Number(form.monthly_budget) : null,
         hourly_spike_limit:
-          !isInfra.value && form.hourly_spike_limit !== null && form.hourly_spike_limit > 0
+          supportsSpikeGuard.value && form.hourly_spike_limit !== null && form.hourly_spike_limit > 0
             ? Number(form.hourly_spike_limit)
             : null,
-        spike_enabled: !isInfra.value ? form.spike_enabled : false,
+        spike_enabled: supportsSpikeGuard.value ? form.spike_enabled : false,
         is_enabled: form.is_enabled,
         check_interval_min: Number(form.check_interval_min),
         ext_config: extConfig,
       })
       if (saved.last_status === 'error' && saved.last_error) {
-        toastStore.push(`探针已创建，但首次探测异常：${saved.last_error}`, 'warning', 5200)
+        toastStore.push(`探针已创建，首次检测提示：${saved.last_error}`, 'warning', 5200)
       } else {
         toastStore.push(`探针「${saved.name}」创建并首次检测完成`, 'success')
       }
@@ -323,7 +358,6 @@ async function handleSubmit(): Promise<void> {
     emit('saved', saved)
   } catch (err) {
     if (err instanceof ApiClientError && err.code === 'SSRF_BLOCKED') {
-      // 工程规范 §7.2 硬性红线：目标框标红并在输入框正下方常驻展示 SSRF 拦截原因，同时弹红色 Toast
       targetSsrfError.value = err.message
       toastStore.push(err.message, 'error', 5200)
     } else {
@@ -345,16 +379,16 @@ async function handleSubmit(): Promise<void> {
       @click.self="emit('close')"
     >
       <div
-        class="glass-panel w-full max-w-xl rounded-2xl border border-white/15 p-6 space-y-5 max-h-[90vh] overflow-y-auto fade-up"
+        class="glass-panel w-full max-w-2xl rounded-2xl border border-white/15 p-6 space-y-4 max-h-[92vh] overflow-y-auto fade-up"
       >
         <!-- Header -->
         <div class="flex items-start justify-between gap-3">
           <div>
             <h2 class="text-base font-bold text-white">
-              {{ isEditMode ? '编辑资产探针' : '新增资产探针与 API 监控' }}
+              {{ isEditMode ? `编辑探针 · ${currentMeta.label}` : '新增资产探针与配额监控' }}
             </h2>
             <p class="text-xs text-slate-400 mt-0.5">
-              所有 API Key 经本地 AES-256-GCM 加密存储，外部探测全程强制启用 SSRF 内网隔离
+              覆盖 {{ catalog.length }} 类 AI 模型余额、编程助手燃料表、公有云财务与域名证书 · 全程 AES-256-GCM 本地加密
             </p>
           </div>
           <button
@@ -366,44 +400,81 @@ async function handleSubmit(): Promise<void> {
           </button>
         </div>
 
-        <!-- Probe Type Selector (Locked on edit) -->
-        <div class="space-y-2">
-          <label class="block text-xs font-medium text-slate-300">探针协议类型</label>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <!-- Catalog Category Filter + Search + Grid (Hidden in Edit Mode to keep form compact) -->
+        <div v-if="!isEditMode" class="space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap gap-1.5">
+              <button
+                v-for="cat in CATEGORY_ORDER"
+                :key="cat.id"
+                type="button"
+                class="px-2.5 py-1 rounded-lg text-[11px] border transition"
+                :class="
+                  selectedCategory === cat.id
+                    ? 'bg-white text-slate-950 border-white font-semibold'
+                    : 'btn-secondary'
+                "
+                @click="selectedCategory = cat.id"
+              >
+                {{ cat.label }}
+              </button>
+            </div>
+
+            <div class="relative w-full sm:w-48">
+              <Search class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                v-model="searchQuery"
+                type="text"
+                placeholder="搜索 Kimi / 阿里云 / Claude..."
+                class="w-full pl-8 pr-2.5 py-1.5 rounded-lg border border-white/15 bg-slate-950/70 text-xs text-white focus:outline-none focus:border-white/40"
+              />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto pr-1">
             <button
-              v-for="item in PROBE_TYPES"
-              :key="item.type"
+              v-for="item in filteredCatalog"
+              :key="item.probe_type"
               type="button"
-              :disabled="isEditMode"
-              class="text-left px-2.5 py-2 rounded-xl border text-xs transition"
+              class="text-left px-3 py-2 rounded-xl border text-xs transition"
               :class="
-                form.probe_type === item.type
-                  ? 'bg-white text-slate-950 border-white font-semibold'
-                  : isEditMode
-                    ? 'border-white/10 bg-white/[0.02] text-slate-500 cursor-not-allowed'
-                    : 'border-white/12 bg-white/[0.04] text-slate-300 hover:bg-white/10 hover:text-white'
+                form.probe_type === item.probe_type
+                  ? 'bg-white text-slate-950 border-white font-semibold shadow-sm'
+                  : 'border-white/12 bg-white/[0.04] text-slate-300 hover:bg-white/10 hover:text-white'
               "
-              @click="handleSelectType(item.type)"
+              @click="handleSelectType(item.probe_type)"
             >
-              <div class="truncate">{{ item.label.split(' ')[0] }}</div>
+              <div class="truncate">{{ item.label }}</div>
               <div
                 class="text-[10px] mt-0.5 truncate"
-                :class="form.probe_type === item.type ? 'text-slate-600' : 'text-slate-500'"
+                :class="form.probe_type === item.probe_type ? 'text-slate-600' : 'text-slate-500'"
               >
-                {{ item.mode === 'balance' ? 'Mode A 余额' : item.mode === 'usage' ? 'Mode B 账单' : '免凭证到期' }}
+                {{ item.short_badge }}
               </div>
             </button>
           </div>
-          <div
-            class="text-xs px-3 py-2 rounded-xl border leading-relaxed"
-            :class="
-              isModeB
-                ? 'border-amber-400/30 bg-amber-500/10 text-amber-200'
-                : 'border-cyan-400/20 bg-cyan-500/[0.07] text-slate-300'
-            "
+        </div>
+
+        <!-- Current Template Capability Hint & Docs Link -->
+        <div
+          class="text-xs px-3.5 py-2.5 rounded-xl border leading-relaxed flex items-start justify-between gap-3"
+          :class="
+            isModeB
+              ? 'border-amber-400/30 bg-amber-500/10 text-amber-200'
+              : 'border-cyan-400/20 bg-cyan-500/[0.07] text-slate-300'
+          "
+        >
+          <span>{{ currentMeta.hint }}</span>
+          <a
+            v-if="currentMeta.doc_url"
+            :href="currentMeta.doc_url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="shrink-0 inline-flex items-center gap-1 text-cyan-300 hover:underline font-medium"
           >
-            {{ currentMeta.hint }}
-          </div>
+            <span>获取密钥</span>
+            <ExternalLink class="w-3 h-3" />
+          </a>
         </div>
 
         <form class="space-y-4 text-xs" @submit.prevent="handleSubmit">
@@ -415,7 +486,7 @@ async function handleSubmit(): Promise<void> {
                 v-model="form.name"
                 type="text"
                 maxlength="100"
-                :placeholder="isInfra ? '例如：subradar.dev 生产证书' : '例如：DeepSeek 主力推理 Key'"
+                :placeholder="`例如：${currentMeta.label}`"
                 class="w-full px-3.5 py-2 rounded-xl border border-white/15 bg-slate-950/70 text-white focus:outline-none focus:border-white/40"
               />
             </div>
@@ -426,8 +497,8 @@ async function handleSubmit(): Promise<void> {
                 v-model="form.currency"
                 class="w-full px-3 py-2 rounded-xl border border-white/15 bg-slate-950/80 text-white focus:outline-none focus:border-white/40"
               >
-                <option value="USD">USD ($)</option>
                 <option value="CNY">CNY (¥)</option>
+                <option value="USD">USD ($)</option>
               </select>
             </div>
           </div>
@@ -435,25 +506,13 @@ async function handleSubmit(): Promise<void> {
           <!-- Dynamic Target Domain / Base URL with Inline SSRF Error -->
           <div v-if="showTargetField" class="space-y-1.5">
             <label class="block text-slate-300">
-              <template v-if="form.probe_type === 'oneapi'">中转站 Base URL *</template>
-              <template v-else-if="form.probe_type === 'siliconflow'">
-                自定义站点端点（可选，留空默认国内站 api.siliconflow.cn）
-              </template>
-              <template v-else-if="form.probe_type === 'rdap'">目标公网域名 *</template>
-              <template v-else>目标主机域名（支持 host:port，默认 443）*</template>
+              {{ currentMeta.target_label || '目标站点地址 / 公网域名' }}
+              {{ isTargetRequired ? '*' : '' }}
             </label>
             <input
               v-model="form.target"
               type="text"
-              :placeholder="
-                form.probe_type === 'oneapi'
-                  ? 'https://api.your-relay.com'
-                  : form.probe_type === 'siliconflow'
-                    ? '国际站可填 https://api.siliconflow.com'
-                    : form.probe_type === 'rdap'
-                      ? 'subradar.dev'
-                      : 'blog.example.com 或 example.com:443'
-              "
+              :placeholder="currentMeta.target_placeholder || 'https://api.example.com'"
               class="w-full px-3.5 py-2 rounded-xl border bg-slate-950/70 text-white font-mono focus:outline-none transition"
               :class="
                 targetSsrfError
@@ -462,7 +521,6 @@ async function handleSubmit(): Promise<void> {
               "
               @input="targetSsrfError = null"
             />
-            <!-- Inline Persistent Red SSRF Block Message -->
             <div
               v-if="targetSsrfError"
               class="flex items-start gap-1.5 pt-1 text-xs font-medium text-rose-400"
@@ -473,25 +531,44 @@ async function handleSubmit(): Promise<void> {
             </div>
           </div>
 
-          <!-- OneAPI Optional User ID (D-01 Dual Mode) -->
-          <div v-if="form.probe_type === 'oneapi'">
-            <label class="block text-slate-300 mb-1.5">
-              NewAPI 用户 ID（可选，填写后附带 <code class="text-cyan-300">New-Api-User</code> 查询账户总钱包余额）
-            </label>
-            <input
-              v-model="form.oneapi_user_id"
-              type="text"
-              placeholder="留空走标准 sk- 令牌计费接口；查总钱包请填数字 User ID（如 1024）"
-              class="w-full px-3.5 py-2 rounded-xl border border-white/15 bg-slate-950/70 text-white font-mono focus:outline-none focus:border-white/40"
-            />
+          <!-- Dual AK/SK Credential Inputs for Cloud Billing Providers -->
+          <div v-if="!isInfra && currentMeta.dual_ak_sk" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="text-slate-300">{{ currentMeta.ak_label }} {{ isEditMode ? '' : '*' }}</label>
+                <span v-if="isEditMode && initialData?.secret_mask" class="font-mono text-[11px] text-slate-400">
+                  已存：{{ initialData.secret_mask }}
+                </span>
+              </div>
+              <input
+                v-model="form.ak_id"
+                type="text"
+                autocomplete="off"
+                :placeholder="isEditMode ? '留空保持原凭证不变' : currentMeta.ak_placeholder"
+                class="w-full px-3.5 py-2 rounded-xl border border-white/15 bg-slate-950/70 text-white font-mono focus:outline-none focus:border-white/40"
+              />
+            </div>
+
+            <div>
+              <label class="block text-slate-300 mb-1.5">
+                {{ currentMeta.sk_label }} {{ isEditMode ? '' : '*' }}
+              </label>
+              <input
+                v-model="form.ak_secret"
+                type="password"
+                autocomplete="new-password"
+                :placeholder="isEditMode ? '留空保持原密钥不变' : currentMeta.sk_placeholder"
+                class="w-full px-3.5 py-2 rounded-xl border border-white/15 bg-slate-950/70 text-white font-mono focus:outline-none focus:border-white/40"
+              />
+            </div>
           </div>
 
-          <!-- Secret Key Input (Mode A & Mode B) -->
-          <div v-if="!isInfra">
+          <!-- Standard Single Secret Key Input -->
+          <div v-else-if="!isInfra">
             <div class="flex items-center justify-between mb-1.5">
               <label class="text-slate-300">
-                {{ isModeB ? '组织级只读 Admin API Key' : 'API Key / 访问令牌' }}
-                {{ isEditMode ? '' : '*' }}
+                {{ currentMeta.secret_label || 'API Key / 访问令牌' }}
+                {{ !isEditMode && currentMeta.requires_secret ? '*' : '' }}
               </label>
               <span v-if="isEditMode && initialData?.secret_mask" class="font-mono text-[11px] text-slate-400">
                 当前凭证：{{ initialData.secret_mask }}
@@ -501,9 +578,69 @@ async function handleSubmit(): Promise<void> {
               v-model="form.secret"
               type="password"
               autocomplete="new-password"
-              :placeholder="isEditMode ? '留空保持原密钥不变，输入新值则覆盖加密' : currentMeta.secretPlaceholder"
+              :placeholder="
+                isEditMode
+                  ? '留空保持原密钥不变，输入新值则重新加密覆盖'
+                  : currentMeta.secret_placeholder
+              "
               class="w-full px-3.5 py-2 rounded-xl border border-white/15 bg-slate-950/70 text-white font-mono focus:outline-none focus:border-white/40"
             />
+          </div>
+
+          <!-- Dynamic Template Extension Fields (OneAPI UID / Local CLI Auth / Custom JSON Path) -->
+          <div
+            v-if="currentMeta.ext_fields.length > 0"
+            class="p-3.5 rounded-xl border border-white/10 bg-white/[0.03] space-y-3"
+          >
+            <div
+              v-for="field in currentMeta.ext_fields"
+              :key="field.key"
+              class="space-y-1"
+            >
+              <template v-if="field.input_type === 'checkbox'">
+                <label class="inline-flex items-center gap-2 cursor-pointer text-slate-200 font-medium">
+                  <input
+                    type="checkbox"
+                    :checked="form.ext_values[field.key] === 'true'"
+                    class="rounded border-white/20 bg-slate-900 text-cyan-400 focus:ring-0"
+                    @change="toggleExtCheckbox(field.key, ($event.target as HTMLInputElement).checked)"
+                  />
+                  <span>{{ field.label }}</span>
+                </label>
+                <p v-if="field.help_text" class="text-[11px] text-slate-400 pl-6">
+                  {{ field.help_text }}
+                </p>
+              </template>
+
+              <template v-else-if="field.input_type === 'select'">
+                <label class="block text-slate-300">
+                  {{ field.label }} {{ field.required ? '*' : '' }}
+                </label>
+                <select
+                  v-model="form.ext_values[field.key]"
+                  class="w-full px-3 py-2 rounded-xl border border-white/15 bg-slate-950/80 text-white focus:outline-none focus:border-white/40"
+                >
+                  <option v-for="opt in field.options" :key="opt.value" :value="opt.value">
+                    {{ opt.label }}
+                  </option>
+                </select>
+              </template>
+
+              <template v-else>
+                <label class="block text-slate-300">
+                  {{ field.label }} {{ field.required ? '*' : '' }}
+                </label>
+                <input
+                  v-model="form.ext_values[field.key]"
+                  type="text"
+                  :placeholder="field.placeholder"
+                  class="w-full px-3.5 py-2 rounded-xl border border-white/15 bg-slate-950/70 text-white font-mono focus:outline-none focus:border-white/40"
+                />
+                <p v-if="field.help_text" class="text-[11px] text-slate-400">
+                  {{ field.help_text }}
+                </p>
+              </template>
+            </div>
           </div>
 
           <!-- Thresholds, Budgets & Spike Guard -->
@@ -512,13 +649,15 @@ async function handleSubmit(): Promise<void> {
               <label class="block text-slate-300 mb-1.5">
                 <template v-if="isModeA">最低余额预警线 ({{ form.currency }}) *</template>
                 <template v-else-if="isModeB">当月消耗告警线 (USD) *</template>
+                <template v-else-if="isQuota">最低剩余配额预警线 (%) *</template>
                 <template v-else>到期剩余安全天数 (天) *</template>
               </label>
               <input
                 v-model.number="form.threshold_value"
                 type="number"
                 min="0"
-                :step="isInfra ? '1' : '0.01'"
+                :max="isQuota ? 100 : undefined"
+                :step="isInfra || isQuota ? '1' : '0.01'"
                 class="w-full px-3.5 py-2 rounded-xl border border-white/15 bg-slate-950/70 text-white font-mono focus:outline-none focus:border-white/40"
               />
             </div>
@@ -535,9 +674,9 @@ async function handleSubmit(): Promise<void> {
               />
             </div>
 
-            <div v-if="!isInfra">
+            <div v-if="supportsSpikeGuard">
               <label class="block text-slate-300 mb-1.5">
-                单小时绝对暴涨止损上限 ({{ isModeB ? 'USD' : form.currency }}，0 或留空仅用动态 3 倍均值)
+                单小时暴涨止损上限 ({{ isModeB ? 'USD' : form.currency }}，0 仅用动态均值)
               </label>
               <input
                 v-model.number="form.hourly_spike_limit"
@@ -550,13 +689,15 @@ async function handleSubmit(): Promise<void> {
             </div>
 
             <div>
-              <label class="block text-slate-300 mb-1.5">自动巡检间隔（分钟）</label>
+              <label class="block text-slate-300 mb-1.5">自动巡检间隔</label>
               <select
                 v-model.number="form.check_interval_min"
                 class="w-full px-3 py-2 rounded-xl border border-white/15 bg-slate-950/80 text-white focus:outline-none focus:border-white/40"
               >
+                <option :value="15">每 15 分钟（高频速率窗口）</option>
                 <option :value="30">每 30 分钟</option>
                 <option :value="60">每 1 小时（API 推荐）</option>
+                <option :value="120">每 2 小时</option>
                 <option :value="360">每 6 小时</option>
                 <option :value="720">每 12 小时（域名/SSL 推荐）</option>
                 <option :value="1440">每 24 小时</option>
@@ -566,7 +707,10 @@ async function handleSubmit(): Promise<void> {
 
           <!-- Toggles -->
           <div class="flex flex-wrap items-center gap-5 pt-1">
-            <label v-if="!isInfra" class="inline-flex items-center gap-2 cursor-pointer text-slate-300">
+            <label
+              v-if="supportsSpikeGuard"
+              class="inline-flex items-center gap-2 cursor-pointer text-slate-300"
+            >
               <input
                 v-model="form.spike_enabled"
                 type="checkbox"

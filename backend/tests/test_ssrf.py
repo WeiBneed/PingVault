@@ -94,3 +94,22 @@ async def test_ssrf_allow_local_only_when_explicitly_enabled(
 
     with pytest.raises(SSRFBlockedError):
         await validate_target_ssrf("file:///etc/passwd", allow_local=True)
+
+
+async def test_ssrf_allows_proxy_fake_ip_for_public_domains_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """兼容桌面代理 TUN Fake-IP（198.18.0.0/15）：公网域名解析命中时放行，直接输入裸 IP 仍拦截。"""
+    loop = __import__("asyncio").get_running_loop()
+    monkeypatch.setattr(
+        loop,
+        "getaddrinfo",
+        AsyncMock(return_value=[(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("198.18.0.23", 443))]),
+    )
+    host, port, ips = await validate_target_ssrf("https://api.deepseek.com/user/balance")
+    assert host == "api.deepseek.com"
+    assert port == 443
+    assert ips == ["198.18.0.23"]
+
+    with pytest.raises(SSRFBlockedError):
+        await validate_target_ssrf("http://198.18.0.23/user/balance")

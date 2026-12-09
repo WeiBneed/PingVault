@@ -12,6 +12,7 @@ import type {
   CsvImportResponse,
   DashboardSummaryResponse,
   DemoSeedResponse,
+  DesktopPopupDrainResponse,
   HealthResponse,
   InboxConfirmAllResponse,
   InboxConfirmPayload,
@@ -21,6 +22,7 @@ import type {
   NotificationChannelUpdatePayload,
   NotificationTestResponse,
   PendingItemRead,
+  ProbeCatalogItem,
   ProbeCheckAllResponse,
   ProbeCreatePayload,
   ProbeDetailRead,
@@ -38,7 +40,17 @@ declare global {
   interface Window {
     /** Tauri v2 桌面端启动时动态注入的本地 Python Sidecar 回环根地址（如 "http://127.0.0.1:54321"）。 */
     __SUBRADAR_API_BASE__?: string
+    /** Tauri v2 原生运行时内部标识。 */
+    __TAURI_INTERNALS__?: unknown
   }
+}
+
+/** 判断当前前端是否运行于 Tauri v2 原生桌面客户端外壳内。 */
+export function isTauriDesktopRuntime(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    (Boolean(window.__TAURI_INTERNALS__) || typeof window.__SUBRADAR_API_BASE__ === 'string')
+  )
 }
 
 /**
@@ -253,6 +265,11 @@ export function confirmAllInboxItems(): Promise<InboxConfirmAllResponse> {
   })
 }
 
+/** 获取系统内置的全部探针模板目录（驱动动态分组选择与扩展表单字段）。 */
+export function fetchProbeCatalog(): Promise<ProbeCatalogItem[]> {
+  return apiRequest<ProbeCatalogItem[]>('/api/v1/probes/catalog')
+}
+
 /** 查询资产探针列表（内联最近 20 次心跳与最近 8 点微缩折线）。 */
 export function fetchProbes(mode?: ProbeMode): Promise<ProbeRead[]> {
   const qs = mode ? `?mode=${encodeURIComponent(mode)}` : ''
@@ -374,6 +391,14 @@ export function testNotificationChannel(id: number): Promise<NotificationTestRes
   return apiRequest<NotificationTestResponse>(`/api/v1/notifications/${id}/test`, {
     method: 'POST',
   })
+}
+
+/** 非 Tauri 纯浏览器开发预览模式下，拉取待展示的本机系统通知（Tauri 桌面模式下由 Rust 主进程后台常驻消费）。 */
+export function drainDesktopPopups(limit = 10): Promise<DesktopPopupDrainResponse> {
+  return apiRequest<DesktopPopupDrainResponse>(
+    `/api/v1/notifications/desktop/drain?limit=${encodeURIComponent(String(limit))}`,
+    { method: 'POST' },
+  )
 }
 
 /** 校验 confirm_text === 'RESET' 后清空全部业务表数据。 */
