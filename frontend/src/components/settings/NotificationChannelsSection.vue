@@ -426,7 +426,7 @@ async function handleSendTest(ch: NotificationChannelRead): Promise<void> {
             零外部依赖 · 100% 本地系统级投递
           </div>
           <p class="text-[11px] text-slate-400 leading-relaxed">
-            无需申请任何第三方 Webhook 或邮箱授权码。即使点击右上角关闭按钮将 SubRadar 最小化隐藏在系统托盘，
+            无需申请任何第三方 Webhook 或邮箱授权码。即使点击右上角关闭按钮将 PingVault 最小化隐藏在系统托盘，
             后台巡检触发订阅临期、API 余额见底或异常暴涨时，也会直接通过 Windows 通知中心 / macOS Notification Center / Linux D-Bus 弹出原生桌面提醒。
           </p>
           <label class="inline-flex items-center gap-2 text-slate-200 cursor-pointer pt-0.5">
@@ -438,6 +438,18 @@ async function handleSendTest(ch: NotificationChannelRead): Promise<void> {
 
       <!-- Feishu / DingTalk Fields -->
       <template v-else-if="form.channel_type === 'feishu' || form.channel_type === 'dingtalk'">
+        <div class="p-3 rounded-lg border border-cyan-400/20 bg-cyan-500/[0.06] space-y-1 text-[11px] text-slate-300 leading-relaxed">
+          <div class="font-medium text-cyan-200">
+            {{ form.channel_type === 'feishu' ? '飞书自定义机器人配置指引' : '钉钉自定义机器人配置指引' }}
+          </div>
+          <div v-if="form.channel_type === 'feishu'">
+            • 在飞书群「设置 → 群机器人 → 添加自定义机器人」复制 Webhook；若开启安全设置「自定义关键词」，请填入 <code class="px-1 rounded bg-white/10 text-cyan-200">PingVault</code>（所有推送标题均自动携带）。
+          </div>
+          <div v-else>
+            • 在钉钉群「群设置 → 智能群助手 → 自定义机器人」复制 Webhook；安全设置选「加签」则填下方 <code class="px-1 rounded bg-white/10 text-cyan-200">SEC...</code> 密钥，选「自定义关键词」则留空密钥并在钉钉填入关键词 <code class="px-1 rounded bg-white/10 text-cyan-200">PingVault</code>。
+          </div>
+        </div>
+
         <div>
           <div class="flex items-center justify-between mb-1">
             <label class="text-slate-400">Webhook URL {{ isEditMode ? '' : '*' }}</label>
@@ -467,7 +479,7 @@ async function handleSendTest(ch: NotificationChannelRead): Promise<void> {
 
         <div v-if="form.channel_type === 'dingtalk'" class="space-y-1.5">
           <div class="flex items-center justify-between">
-            <label class="text-slate-400">钉钉可选加签密钥（SEC 开头，留空走关键词【SubRadar】模式）</label>
+            <label class="text-slate-400">钉钉可选加签密钥（SEC 开头，留空走关键词【PingVault】模式）</label>
             <span
               v-if="isEditMode && editingChannel?.masked_fields?.secret_mask"
               class="font-mono text-[11px] text-emerald-300"
@@ -494,6 +506,16 @@ async function handleSendTest(ch: NotificationChannelRead): Promise<void> {
 
       <!-- SMTP Fields -->
       <template v-else>
+        <div class="p-3 rounded-lg border border-cyan-400/20 bg-cyan-500/[0.06] space-y-1 text-[11px] text-slate-300 leading-relaxed">
+          <div class="font-medium text-cyan-200">常见邮箱填写指引（防断连）</div>
+          <div>
+            • <strong>QQ / 163 / 126 个人邮箱</strong>：必须填写 <strong>16 位 SMTP 授权码</strong>（非邮箱登录密码！在网页邮箱「设置 → 账号与安全 → 开启 POP3/SMTP 服务」获取，去掉空格粘贴），推荐端口 <code class="px-1 rounded bg-white/10">465</code> 并勾选 SSL。
+          </div>
+          <div>
+            • <strong>Gmail / 企业邮箱 / 自建邮局</strong>：填写应用专用密码（App Password）或邮箱登录密码；如开启代理，建议将 SMTP 域名设为直连。
+          </div>
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div class="sm:col-span-2">
             <label class="block text-slate-400 mb-1">SMTP 服务器主机 *</label>
