@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="src-tauri/icons/128x128@2x.png" width="108" height="108" alt="SubRadar Logo" />
+<img src="src-tauri/icons/128x128@2x.png" width="108" height="108" alt="PingVault Logo" />
 
-# SubRadar
+# PingVault
 
-**Local-First 跨平台桌面客户端：个人数字订阅止损 × AI API 余额/账单监控 × 域名/TLS 资产探针雷达**
+**Local-First 跨平台桌面客户端：个人数字订阅止损 × AI 余额/编程配额燃料表 × 域名/TLS 资产监控金库**
 
 [![Latest Release](https://img.shields.io/github/v/release/hjbniubi/SubRadar?style=for-the-badge&logo=github&label=下载桌面客户端&color=22d3ee)](https://github.com/hjbniubi/SubRadar/releases/latest)
 [![Build Status](https://img.shields.io/github/actions/workflow/status/hjbniubi/SubRadar/ci.yml?branch=main&style=for-the-badge&logo=githubactions&label=CI)](https://github.com/hjbniubi/SubRadar/actions)
@@ -16,7 +16,7 @@
 
 ---
 
-**SubRadar** 是一款基于 **Tauri v2** 构建的本地优先（Local-First）原生桌面软件。无需配置任何数据库或运行环境，双击安装即可运行并常驻系统托盘，所有账单与加密密钥 **100% 存储在您自己的电脑本地磁盘**，绝不上传云端。
+**PingVault** 是一款基于 **Tauri v2** 构建的本地优先（Local-First）原生桌面软件。无需配置任何数据库或运行环境，双击安装即可运行并常驻系统托盘，所有账单与加密密钥 **100% 存储在您自己的电脑本地磁盘**，绝不上传云端。
 
 ---
 
@@ -26,14 +26,14 @@
 
 | 操作系统 | 下载安装包格式 | 安装与系统托盘说明 | 本地数据隔离目录（升级重装不丢数据） |
 | :--- | :--- | :--- | :--- |
-| **Windows 10 / 11 (x64)** | `SubRadar_*_x64-setup.exe` | 双击按向导安装；点击右上角 `×` 自动隐藏至**右下角系统托盘**继续后台巡检，右键托盘可彻底退出 | `%APPDATA%\com.subradar.app\data` |
-| **macOS (Apple Silicon M1~M4)** | `SubRadar_*_aarch64.dmg` | 打开 `.dmg` 拖入 `Applications` 即可；顶部菜单栏常驻雷达图标 | `~/Library/Application Support/com.subradar.app/data` |
-| **macOS (Intel)** | `SubRadar_*_x64.dmg` | 同上 | `~/Library/Application Support/com.subradar.app/data` |
-| **Linux (Ubuntu / Debian / 通用)** | `.deb` 或 `.AppImage` | `sudo dpkg -i *.deb` 或 `chmod +x *.AppImage && ./SubRadar*.AppImage` | `~/.local/share/com.subradar.app/data` |
+| **Windows 10 / 11 (x64)** | `PingVault_*_x64-setup.exe` | 双击按向导安装；点击右上角 `×` 自动隐藏至**右下角系统托盘**继续后台巡检，右键托盘可彻底退出 | `%APPDATA%\com.pingvault.app\data` |
+| **macOS (Apple Silicon M1~M4)** | `PingVault_*_aarch64.dmg` | 打开 `.dmg` 拖入 `Applications` 即可；顶部菜单栏常驻图标 | `~/Library/Application Support/com.pingvault.app/data` |
+| **macOS (Intel)** | `PingVault_*_x64.dmg` | 同上 | `~/Library/Application Support/com.pingvault.app/data` |
+| **Linux (Ubuntu / Debian / 通用)** | `.deb` 或 `.AppImage` | `sudo dpkg -i *.deb` 或 `chmod +x *.AppImage && ./PingVault*.AppImage` | `~/.local/share/com.pingvault.app/data` |
 
-> **💡 macOS 首次打开提示**：由于开源社区构建未附带付费 Apple Developer 公证签名，macOS 首次启动若提示“无法验证开发者”，请在访达 `/Applications` 中 **按住 `Control` 右键点击 `SubRadar` -> 选择「打开」**，或在终端运行一次：
+> **💡 macOS 首次打开提示**：由于开源社区构建未附带付费 Apple Developer 公证签名，macOS 首次启动若提示“无法验证开发者”，请在访达 `/Applications` 中 **按住 `Control` 右键点击 `PingVault` -> 选择「打开」**，或在终端运行一次：
 > ```bash
-> xattr -cr /Applications/SubRadar.app
+> xattr -cr /Applications/PingVault.app
 > ```
 
 ---

@@ -179,10 +179,11 @@ class ProviderAdapter(ABC):
             )
         except httpx.RequestError as exc:
             elapsed = int((time.perf_counter() - started) * 1000)
+            detail_text = str(exc).strip() or type(exc).__name__
             return self.build_error_result(
                 context=context,
                 latency_ms=elapsed,
-                message=f"上游网络请求失败: {exc}",
+                message=f"上游网络请求失败 ({type(exc).__name__}): {detail_text}",
             )
         except ValueError as exc:
             elapsed = int((time.perf_counter() - started) * 1000)

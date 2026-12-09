@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "SubRadar",
+  "productName": "PingVault",
   "version": "1.0.0",
-  "identifier": "com.subradar.app",
+  "identifier": "com.pingvault.app",
   "build": {
     "frontendDist": "../frontend/dist",
     "devUrl": "http://127.0.0.1:5173",
@@ -28,8 +28,8 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "shortDescription": "Local-First Subscription Stop-Loss, AI Balance & Asset Radar",
-    "longDescription": "SubRadar is a Local-First personal subscription manager, AI API balance/usage monitor, and domain/SSL expiry radar with spike stop-loss alerts.",
+    "shortDescription": "Local-First Subscription Stop-Loss, AI Quota & Asset Vault",
+    "longDescription": "PingVault is a Local-First personal subscription manager, AI API balance/quota monitor, and domain/SSL expiry sentinel with spike stop-loss alerts.",
     "category": "Finance",
     "windows": {
       "webviewInstallMode": {
