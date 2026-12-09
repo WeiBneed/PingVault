@@ -211,13 +211,13 @@ fn show_and_focus_main_window(app: &AppHandle) {
 }
 
 fn setup_system_tray(app: &AppHandle) -> tauri::Result<()> {
-    let show_item = MenuItem::with_id(app, "show_main", "打开 SubRadar 主界面", true, None::<&str>)?;
+    let show_item = MenuItem::with_id(app, "show_main", "打开 PingVault 主界面", true, None::<&str>)?;
     let sep = PredefinedMenuItem::separator(app)?;
     let quit_item = MenuItem::with_id(app, "quit_app", "彻底退出（停止后台巡检）", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show_item, &sep, &quit_item])?;
 
     let mut tray_builder = TrayIconBuilder::with_id("subradar-tray")
-        .tooltip("SubRadar · 本地数字订阅与 API 资产雷达")
+        .tooltip("PingVault · 本地数字订阅与 AI 配额金库")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app_handle, event| match event.id.as_ref() {
@@ -321,7 +321,7 @@ fn main() {
                 "main",
                 WebviewUrl::App("index.html".into()),
             )
-            .title("SubRadar — 订阅止损 · AI 余额 · 资产探针雷达")
+            .title("PingVault — 本地订阅止损 · AI 配额 · 资产监控金库")
             .inner_size(1280.0, 840.0)
             .min_inner_size(980.0, 660.0)
             .center()

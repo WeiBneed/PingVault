@@ -47,7 +47,7 @@ class DesktopPopupQueue:
         self._lock = Lock()
 
     def enqueue(self, event: AlertEvent, *, sound: bool = True) -> DesktopPopupMessage:
-        title = event.title.strip() or "【SubRadar】桌面止损提醒"
+        title = event.title.strip() or "【PingVault】桌面止损提醒"
         body = event.content.strip()
         with self._lock:
             self._seq += 1

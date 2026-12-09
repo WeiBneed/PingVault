@@ -247,7 +247,7 @@ class AliyunBillingAdapter(ProviderAdapter):
                 error_code=ErrorCode.VALIDATION_ERROR,
             )
 
-        base_url = normalize_http_base_url(context.target, default_url="https://bssopenapi.aliyuncs.com")
+        base_url = normalize_http_base_url(context.target, default_url="https://business.aliyuncs.com")
         await self.ensure_safe_url(base_url)
 
         signed_params = build_aliyun_rpc_signed_params(

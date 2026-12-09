@@ -465,7 +465,7 @@ def _build_alert_signals_on_success(
                 event_key=f"probe:{probe.id}:usage_spike",
                 event_type="usage_spike",
                 level="critical",
-                title=f"【SubRadar】API 异常暴涨紧急预警：{probe.name}",
+                title=f"【PingVault】API 异常暴涨紧急预警：{probe.name}",
                 content=f"探针 `{probe.name}` ({probe.probe_type}) 检测到异常消耗突增：{spike_reason}。",
             )
         )
@@ -481,7 +481,7 @@ def _build_alert_signals_on_success(
                     event_key=f"probe:{probe.id}:low_balance",
                     event_type="low_balance",
                     level="warning" if value > Decimal("0") else "critical",
-                    title=f"【SubRadar】API 余额低于阈值：{probe.name}",
+                    title=f"【PingVault】API 余额低于阈值：{probe.name}",
                     content=(
                         f"探针 `{probe.name}` 当前实时余额为 {sym}{value:.2f}，"
                         f"低于设定预警线 {sym}{probe.threshold_value:.2f}。"
@@ -498,7 +498,7 @@ def _build_alert_signals_on_success(
                     event_key=f"probe:{probe.id}:budget_exceeded",
                     event_type="budget_exceeded",
                     level="warning",
-                    title=f"【SubRadar】当月 API 消耗触达预警线：{probe.name}",
+                    title=f"【PingVault】当月 API 消耗触达预警线：{probe.name}",
                     content=(
                         f"探针 `{probe.name}` 本月官方已消耗 {sym}{value:.2f}，"
                         f"已达到预警阈值 {sym}{probe.threshold_value:.2f}。"
@@ -515,7 +515,7 @@ def _build_alert_signals_on_success(
                     event_key=f"probe:{probe.id}:low_balance",
                     event_type="low_balance",
                     level="critical" if value <= Decimal("0") else "warning",
-                    title=f"【SubRadar】编程助手配额不足预警：{probe.name}",
+                    title=f"【PingVault】编程助手配额不足预警：{probe.name}",
                     content=(
                         f"配额探针 `{probe.name}` 当前窗口剩余配额仅剩 {value:.1f}%，"
                         f"已触及设定安全预警线 {probe.threshold_value:.1f}%。"
@@ -533,7 +533,7 @@ def _build_alert_signals_on_success(
                     event_key=f"probe:{probe.id}:infra_expiring",
                     event_type="infra_expiring",
                     level="critical" if days_int <= 0 else "warning",
-                    title=f"【SubRadar】域名/证书到期预警：{probe.name}",
+                    title=f"【PingVault】域名/证书到期预警：{probe.name}",
                     content=(
                         f"基础设施探针 `{probe.name}` ({probe.target}) 当前剩余有效期为 {days_int} 天"
                         f"（安全预警阈值：{int(probe.threshold_value)} 天）。"
@@ -648,7 +648,7 @@ async def check_single_probe(
                         event_key=f"probe:{probe.id}:probe_failed",
                         event_type="probe_failed",
                         level="warning",
-                        title=f"【SubRadar】探针连续巡检失败：{probe.name}",
+                        title=f"【PingVault】探针连续巡检失败：{probe.name}",
                         content=f"探针 `{probe.name}` 连续 {probe.consecutive_failures} 次检测失败：{exc.message}",
                     )
                 )
@@ -688,7 +688,7 @@ async def check_single_probe(
                         event_key=f"probe:{probe.id}:probe_failed",
                         event_type="probe_failed",
                         level="warning",
-                        title=f"【SubRadar】探针连续巡检失败：{probe.name}",
+                        title=f"【PingVault】探针连续巡检失败：{probe.name}",
                         content=f"探针 `{probe.name}` 连续 {probe.consecutive_failures} 次检测失败：{err_msg}",
                     )
                 )

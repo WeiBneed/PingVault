@@ -157,7 +157,7 @@ def test_tauri_v2_manifest_capabilities_and_multiplatform_icons_integrity() -> N
     assert main_rs.is_file()
 
     conf = json.loads(conf_path.read_text(encoding="utf-8"))
-    assert conf["identifier"] == "com.subradar.app"
+    assert conf["identifier"] == "com.pingvault.app"
     assert "binaries/subradar-engine" in conf["bundle"]["externalBin"]
 
     for rel_icon in conf["bundle"]["icon"]:

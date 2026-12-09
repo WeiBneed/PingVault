@@ -675,7 +675,7 @@ async def scan_and_dispatch_expiring_subscriptions(
                     event_key=event_key,
                     event_type="trial_expiring",
                     level="critical" if days_left <= 1 else "warning",
-                    title=f"【SubRadar】免费试用即将扣费预警：{sub.name}",
+                    title=f"【PingVault】免费试用即将扣费预警：{sub.name}",
                     content=(
                         f"免费试用服务 `{sub.name}` {day_desc}（扣费日：{sub.next_billing_date.isoformat()}，"
                         f"金额：{sub.amount:.2f} {sub.currency}）。若无需继续使用，请及时前往退订止损！"
@@ -689,7 +689,7 @@ async def scan_and_dispatch_expiring_subscriptions(
                     event_key=event_key,
                     event_type="sub_expiring",
                     level="warning",
-                    title=f"【SubRadar】订阅续费临期提醒：{sub.name}",
+                    title=f"【PingVault】订阅续费临期提醒：{sub.name}",
                     content=(
                         f"订阅服务 `{sub.name}`（{sub.category}）{day_desc}"
                         f"（扣费日：{sub.next_billing_date.isoformat()}，单期金额：{sub.amount:.2f} {sub.currency}）。"

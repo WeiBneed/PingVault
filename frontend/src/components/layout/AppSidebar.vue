@@ -80,14 +80,14 @@ function isActive(path: string): boolean {
         </div>
         <div>
           <div class="font-bold text-sm tracking-tight text-white flex items-center gap-1.5">
-            <span>SubRadar</span>
+            <span>PingVault</span>
             <span
               class="text-[11px] px-1.5 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-400/25 font-mono"
             >
               {{ appStore.isLightLiquidTheme ? 'Glass' : 'Abyss' }}
             </span>
           </div>
-          <div class="text-xs text-slate-400">本地数字资产雷达</div>
+          <div class="text-xs text-slate-400">本地资产与配额金库</div>
         </div>
       </RouterLink>
 
