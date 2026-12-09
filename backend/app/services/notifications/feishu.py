@@ -50,7 +50,7 @@ def build_feishu_card_payload(event: AlertEvent) -> dict[str, Any]:
                     "elements": [
                         {
                             "tag": "plain_text",
-                            "content": f"SubRadar 本地数字资产雷达 · {ts_str}",
+                            "content": f"PingVault 本地数字资产与配额金库 · {ts_str}",
                         }
                     ],
                 },

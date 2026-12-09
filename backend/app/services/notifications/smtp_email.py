@@ -41,7 +41,7 @@ def build_smtp_email_message(event: AlertEvent, config: dict[str, Any]) -> Email
         f"{event.content}\n\n"
         f"告警级别：{event.level.upper()}\n"
         f"事件标识：{event.event_key}\n"
-        f"\n—— 由 SubRadar 本地数字资产雷达自动发送"
+        f"\n—— 由 PingVault 本地数字资产与配额金库自动发送"
     )
     return msg
 

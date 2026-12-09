@@ -237,6 +237,9 @@ onMounted(() => {
                 placeholder="qwen-vl-plus"
                 class="w-full px-3 py-2 rounded-xl border border-white/12 bg-slate-950/60 text-slate-200 font-mono focus:outline-none focus:border-white/40"
               />
+              <p class="text-[11px] text-slate-400 mt-1 leading-relaxed">
+                常用参考：阿里云百炼填 <code class="px-1 rounded bg-white/10">qwen-vl-plus</code>；OpenRouter 填 <code class="px-1 rounded bg-white/10">openai/gpt-4o-mini</code>；本机 Ollama 填 <code class="px-1 rounded bg-white/10">http://127.0.0.1:11434/v1</code>（需选择支持图片识别的视觉模型）。
+              </p>
             </div>
 
             <div>
