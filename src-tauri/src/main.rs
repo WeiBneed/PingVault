@@ -7,7 +7,9 @@
 //!    拉起隐藏的 `subradar-engine` Python 边车子进程；
 //! 3. 健康探活与零配置基址注入：后台轮询 `/api/v1/health` 就绪后，通过 `initialization_script`
 //!    向 WebView 注入 `window.__SUBRADAR_API_BASE__` 并平滑呈现主窗口；
-//! 4. 系统托盘常驻与防孤儿进程：点击窗口右上角 `×` 隐藏至托盘保持后台 `APScheduler` 巡检在线；
+//! 4. 原生操作系统级桌面弹窗守护线程：常驻后台消费 `POST /api/v1/notifications/desktop/drain`，
+//!    即使主窗口已关闭隐藏在系统托盘，也能第一时间通过 Windows Toast / macOS 通知中心 / Linux D-Bus 弹出止损告警；
+//! 5. 系统托盘常驻与防孤儿进程：点击窗口右上角 `×` 隐藏至托盘保持后台 `APScheduler` 巡检在线；
 //!    点击托盘「彻底退出」或进程结束时可靠终止 `subradar-engine` 子进程。
 
 use std::io::{Read, Write};
@@ -15,11 +17,13 @@ use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use serde::Deserialize;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{
     AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
+use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_shell::process::CommandChild;
 use tauri_plugin_shell::ShellExt;
 
@@ -49,6 +53,25 @@ impl SidecarState {
     }
 }
 
+/// 对应 Python 边车 `POST /api/v1/notifications/desktop/drain` 返回的单条原生通知载荷。
+#[derive(Debug, Deserialize)]
+struct DesktopPopupItem {
+    title: String,
+    body: String,
+    #[serde(default = "default_sound_enabled")]
+    sound: bool,
+}
+
+fn default_sound_enabled() -> bool {
+    true
+}
+
+#[derive(Debug, Deserialize)]
+struct DesktopPopupDrainPayload {
+    #[serde(default)]
+    items: Vec<DesktopPopupItem>,
+}
+
 /// 向操作系统申请一个当前 guaranteed 空闲的本地回环 TCP 端口（彻底规避 8000 端口冲突）。
 fn allocate_free_loopback_port() -> u16 {
     TcpListener::bind("127.0.0.1:0")
@@ -57,27 +80,125 @@ fn allocate_free_loopback_port() -> u16 {
         .unwrap_or(18480)
 }
 
+/// 对本地回环边车发起一次轻量 HTTP 请求并返回 `(status_line_contains_200, json_body)`。
+fn send_loopback_http(port: u16, method: &str, path: &str) -> Option<(bool, String)> {
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    let mut stream = TcpStream::connect_timeout(&addr, Duration::from_millis(350)).ok()?;
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(800)));
+    let _ = stream.set_write_timeout(Some(Duration::from_millis(500)));
+
+    let req_bytes = format!(
+        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    );
+    stream.write_all(req_bytes.as_bytes()).ok()?;
+
+    let mut raw = String::new();
+    stream.read_to_string(&mut raw).ok()?;
+
+    let (headers, body) = raw
+        .split_once("\r\n\r\n")
+        .or_else(|| raw.split_once("\n\n"))?;
+    let first_line = headers.lines().next().unwrap_or("");
+    let is_ok = first_line.contains(" 200 ");
+    let is_chunked = headers
+        .lines()
+        .any(|l| l.to_ascii_lowercase().contains("transfer-encoding: chunked"));
+
+    let clean_body = if is_chunked {
+        decode_http_chunked_body(body)
+    } else {
+        body.trim().to_string()
+    };
+
+    Some((is_ok, clean_body))
+}
+
+/// 兼容极简 HTTP/1.1 `Transfer-Encoding: chunked` 解包，确保任意长度 JSON 均能被 `serde_json` 精确解析。
+fn decode_http_chunked_body(raw_body: &str) -> String {
+    let mut cursor = raw_body;
+    let mut out = String::new();
+    while let Some((size_hex, rest)) = cursor.split_once("\r\n") {
+        let trimmed = size_hex.split(';').next().unwrap_or("").trim();
+        let Ok(chunk_len) = usize::from_str_radix(trimmed, 16) else {
+            break;
+        };
+        if chunk_len == 0 || rest.len() < chunk_len {
+            break;
+        }
+        out.push_str(&rest[..chunk_len]);
+        let after_chunk = &rest[chunk_len..];
+        cursor = after_chunk.strip_prefix("\r\n").unwrap_or(after_chunk);
+    }
+    if out.is_empty() {
+        raw_body.trim().to_string()
+    } else {
+        out
+    }
+}
+
 /// 使用原生轻量 TCP 探针轮询边车 `GET /api/v1/health`，等待 FastAPI 与 SQLite WAL 就绪。
 fn wait_for_sidecar_ready(port: u16, timeout: Duration) -> bool {
     let deadline = Instant::now() + timeout;
-    let addr = SocketAddr::from(([127, 0, 0, 1], port));
-    let req_bytes = format!(
-        "GET /api/v1/health HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
-    );
-
     while Instant::now() < deadline {
-        if let Ok(mut stream) = TcpStream::connect_timeout(&addr, Duration::from_millis(250)) {
-            let _ = stream.set_read_timeout(Some(Duration::from_millis(500)));
-            if stream.write_all(req_bytes.as_bytes()).is_ok() {
-                let mut buf = String::new();
-                if stream.read_to_string(&mut buf).is_ok() && buf.contains("200 OK") {
-                    return true;
-                }
-            }
+        if let Some((true, _)) = send_loopback_http(port, "GET", "/api/v1/health") {
+            return true;
         }
         std::thread::sleep(Duration::from_millis(180));
     }
     false
+}
+
+/// 调用各操作系统原生通知中心（Windows Toast / macOS Notification Center / Linux D-Bus）弹出桌面卡片。
+fn dispatch_os_native_notification(app: &AppHandle, item: &DesktopPopupItem) {
+    let mut builder = app
+        .notification()
+        .builder()
+        .title(&item.title)
+        .body(&item.body);
+
+    if item.sound {
+        #[cfg(target_os = "windows")]
+        {
+            builder = builder.sound("Default");
+        }
+        #[cfg(target_os = "macos")]
+        {
+            builder = builder.sound("default");
+        }
+        #[cfg(target_os = "linux")]
+        {
+            builder = builder.sound("message-new-instant");
+        }
+    }
+
+    let _ = builder.show();
+}
+
+/// 启动常驻后台原生桌面通知拉取线程：无论窗口打开还是隐藏在系统托盘均实时投递。
+fn spawn_desktop_notification_worker(app_handle: AppHandle, port: u16) {
+    std::thread::spawn(move || {
+        loop {
+            let quitting = app_handle
+                .try_state::<SidecarState>()
+                .map(|s| s.is_quitting())
+                .unwrap_or(false);
+            if quitting {
+                break;
+            }
+
+            if let Some((true, json_text)) =
+                send_loopback_http(port, "POST", "/api/v1/notifications/desktop/drain?limit=10")
+            {
+                if let Ok(payload) = serde_json::from_str::<DesktopPopupDrainPayload>(&json_text) {
+                    for item in &payload.items {
+                        dispatch_os_native_notification(&app_handle, item);
+                    }
+                }
+            }
+
+            std::thread::sleep(Duration::from_millis(1500));
+        }
+    });
 }
 
 /// 唤醒并置顶主窗口（供托盘双击、菜单点击及单实例二次激活共用）。
@@ -140,6 +261,7 @@ fn main() {
             show_and_focus_main_window(app);
         }))
         .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_notification::init())
         .manage(SidecarState {
             child: Mutex::new(None),
             quitting: Mutex::new(false),
@@ -207,20 +329,22 @@ fn main() {
             .initialization_script(&init_js)
             .build()?;
 
-            // 5. 后台线程等待 Python Sidecar 健康检查就绪后再显示窗口，杜绝首帧白屏或报错闪烁
+            // 5. 后台线程等待 Python Sidecar 健康检查就绪后再显示窗口，并拉起原生系统弹窗常驻投递器
             let win_for_ready = main_win.clone();
+            let app_for_notify = app_handle.clone();
             std::thread::spawn(move || {
                 if !skip_sidecar {
                     let _ = wait_for_sidecar_ready(port, Duration::from_secs(20));
                 }
                 let _ = win_for_ready.show();
                 let _ = win_for_ready.set_focus();
+                spawn_desktop_notification_worker(app_for_notify, port);
             });
 
             Ok(())
         })
         .on_window_event(|window, event| {
-            // 点击窗口右上角关闭按钮时最小化隐藏至系统托盘，保持后台定时探针巡检持续工作
+            // 点击窗口右上角关闭按钮时最小化隐藏至系统托盘，保持后台定时探针巡检与原生桌面弹窗持续工作
             if let WindowEvent::CloseRequested { api, .. } = event {
                 let quitting = window
                     .app_handle()
@@ -239,6 +363,7 @@ fn main() {
     app.run(|app_handle, event| {
         if matches!(event, RunEvent::Exit) {
             if let Some(state) = app_handle.try_state::<SidecarState>() {
+                state.mark_quitting();
                 state.kill_sidecar();
             }
         }

@@ -7,6 +7,7 @@ from fastapi import APIRouter, Query, status
 from app.api.deps import DBSessionDep, SettingsDep
 from app.schemas.common import DeleteReceipt
 from app.schemas.probe import (
+    ProbeCatalogItemSchema,
     ProbeCheckAllResponse,
     ProbeCreate,
     ProbeDetailRead,
@@ -19,6 +20,7 @@ from app.services.probe_service import (
     create_probe,
     delete_probe,
     get_probe_detail,
+    list_probe_catalog_schemas,
     list_probes,
     update_probe,
 )
@@ -26,10 +28,16 @@ from app.services.probe_service import (
 router = APIRouter(prefix="/probes", tags=["probes"])
 
 
+@router.get("/catalog", response_model=list[ProbeCatalogItemSchema])
+async def get_probe_catalog() -> list[ProbeCatalogItemSchema]:
+    """获取系统内置的全部探针模板目录（含分类、动态表单扩展字段、默认阈值与操作指引）。"""
+    return list_probe_catalog_schemas()
+
+
 @router.get("", response_model=list[ProbeRead])
 async def get_probes(
     session: DBSessionDep,
-    mode: str | None = Query(default=None, description="可选筛选：balance / usage / infra"),
+    mode: str | None = Query(default=None, description="可选筛选：balance / usage / quota / infra"),
 ) -> list[ProbeRead]:
     """查询资产探针卡片列表（单次窗口查询附带近 20 次心跳与近 8 点折线，绝不暴露密文）。"""
     return await list_probes(session, mode=mode)

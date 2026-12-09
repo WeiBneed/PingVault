@@ -4,12 +4,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Query, status
 
 from app.api.deps import DBSessionDep, SettingsDep
 from app.models.notification import NotificationChannel
 from app.schemas.common import DeleteReceipt
 from app.schemas.notification import (
+    DesktopPopupDrainResponse,
+    DesktopPopupItemRead,
     NotificationChannelCreate,
     NotificationChannelRead,
     NotificationChannelUpdate,
@@ -18,6 +20,7 @@ from app.schemas.notification import (
 from app.services.notifications import (
     create_notification_channel,
     delete_notification_channel,
+    desktop_popup_queue,
     list_notification_channels,
     send_test_notification,
     update_notification_channel,
@@ -97,6 +100,29 @@ async def delete_notification(
     """删除通知渠道（已产生的 alert_logs 外键自动置为 SET NULL 保留审计记录）。"""
     deleted_id = await delete_notification_channel(session, channel_id)
     return DeleteReceipt(deleted=True, id=deleted_id)
+
+
+@router.post("/desktop/drain", response_model=DesktopPopupDrainResponse)
+async def post_drain_desktop_popups(
+    limit: int = Query(default=10, ge=1, le=50),
+) -> DesktopPopupDrainResponse:
+    """原子取走待弹出的原生操作系统桌面通知队列（供 Tauri Rust 主进程本地回环消费）。"""
+    messages = desktop_popup_queue.drain(limit=limit)
+    return DesktopPopupDrainResponse(
+        items=[
+            DesktopPopupItemRead(
+                seq_id=m.seq_id,
+                event_key=m.event_key,
+                event_type=m.event_type,
+                level=m.level,
+                title=m.title,
+                body=m.body,
+                sound=m.sound,
+                created_at=m.created_at,
+            )
+            for m in messages
+        ]
+    )
 
 
 @router.post("/{channel_id}/test", response_model=NotificationTestResponse)

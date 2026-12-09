@@ -6,7 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-BgModeLiteral = Literal["video", "static", "custom_image", "custom_video"]
+BgModeLiteral = Literal["liquid_glass", "video", "static", "custom_image", "custom_video"]
+ThemePresetLiteral = Literal["glacial_sky", "mint_breeze", "twilight_crystal", "abyss_ocean"]
 
 
 class HealthResponse(BaseModel):
@@ -17,16 +18,18 @@ class HealthResponse(BaseModel):
 
 
 class AppearanceSchema(BaseModel):
-    """深海动态/静态/自定义背景与省电外观持久化参数。"""
+    """液态玻璃清爽主题与动态/静态/自定义背景外观持久化参数。"""
 
-    bg_mode: BgModeLiteral = "video"
+    bg_mode: BgModeLiteral = "liquid_glass"
+    theme_preset: ThemePresetLiteral = "glacial_sky"
     custom_bg_url: str = ""
-    brightness: int = Field(default=85, ge=40, le=115)
+    brightness: int = Field(default=100, ge=40, le=115)
     power_save: bool = False
 
 
 class AppearanceUpdateSchema(BaseModel):
     bg_mode: BgModeLiteral | None = None
+    theme_preset: ThemePresetLiteral | None = None
     custom_bg_url: str | None = None
     brightness: int | None = Field(default=None, ge=40, le=115)
     power_save: bool | None = None

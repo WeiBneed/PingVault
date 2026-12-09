@@ -13,8 +13,61 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.schemas.common import DecimalNumber, ORMBaseSchema
 
-ProbeModeLiteral = Literal["balance", "usage", "infra"]
-ProbeCurrencyLiteral = Literal["CNY", "USD", "DAYS"]
+ProbeModeLiteral = Literal["balance", "usage", "quota", "infra"]
+ProbeCurrencyLiteral = Literal["CNY", "USD", "DAYS", "PCT"]
+
+
+class ProbeCatalogFieldOptionSchema(BaseModel):
+    """动态扩展下拉框选项。"""
+
+    value: str
+    label: str
+
+
+class ProbeCatalogFieldSchema(BaseModel):
+    """探针模板动态表单扩展字段契约。"""
+
+    key: str
+    label: str
+    placeholder: str = ""
+    input_type: str = "text"
+    required: bool = False
+    default_value: str = ""
+    help_text: str = ""
+    options: list[ProbeCatalogFieldOptionSchema] = Field(default_factory=list)
+
+
+class ProbeCatalogItemSchema(BaseModel):
+    """`GET /api/v1/probes/catalog` 单条探针模板元数据响应模型。"""
+
+    probe_type: str
+    label: str
+    short_badge: str
+    category: str
+    category_label: str
+    driver: str
+    mode: ProbeModeLiteral
+    balance_type: str
+    default_currency: ProbeCurrencyLiteral
+    requires_secret: bool
+    requires_target: bool
+    allow_target_override: bool = False
+    default_interval_min: int
+    default_threshold: DecimalNumber
+    default_budget: DecimalNumber | None = None
+    default_spike_limit: DecimalNumber | None = None
+    target_label: str = ""
+    target_placeholder: str = ""
+    secret_label: str = "API Key / 访问凭证"
+    secret_placeholder: str = ""
+    dual_ak_sk: bool = False
+    ak_label: str = "AccessKey ID"
+    ak_placeholder: str = ""
+    sk_label: str = "AccessKey Secret"
+    sk_placeholder: str = ""
+    hint: str = ""
+    doc_url: str = ""
+    ext_fields: list[ProbeCatalogFieldSchema] = Field(default_factory=list)
 
 
 class ProbeHeartbeatItem(BaseModel):
@@ -89,7 +142,7 @@ class ProbeCreate(BaseModel):
     """新建探针请求体（工程规范 §5.4）。"""
 
     name: str = Field(..., min_length=1, max_length=100)
-    probe_type: str = Field(..., min_length=2, max_length=24)
+    probe_type: str = Field(..., min_length=2, max_length=32)
     target: str = Field(default="", max_length=512)
     secret: str | None = Field(default=None, max_length=2048)
     currency: ProbeCurrencyLiteral | None = None

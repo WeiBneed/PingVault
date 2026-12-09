@@ -1,13 +1,15 @@
 <script setup lang="ts">
 /**
  * 设置中心分区 ①：通知渠道管理（工程规范 §2.2 SettingsPage / §5.5 notifications）：
- * - 支持飞书 Webhook、钉钉 Webhook（含可选 `SEC...` HMAC 加签密钥）、SMTP 邮件渠道的新增与编辑；
+ * - 支持原生操作系统桌面弹窗（Windows Toast / macOS 通知中心 / Linux D-Bus，零配置免密钥）、
+ *   飞书 Webhook、钉钉 Webhook（含可选 `SEC...` HMAC 加签密钥）、SMTP 邮件渠道的新增与编辑；
  * - 编辑态敏感字段（Webhook URL / 加签密钥 / SMTP 密码）留空自动保持数据库既有密文不覆盖；
  * - 每条渠道卡片提供启停开关、编辑、删除与「发送测试消息」（内联显示响应耗时或具体上游失败原因）。
  */
 import {
   Bell,
   CheckCircle2,
+  Monitor,
   Pencil,
   Plus,
   Send,
@@ -20,6 +22,7 @@ import {
   ApiClientError,
   createNotificationChannel,
   deleteNotificationChannel,
+  isTauriDesktopRuntime,
   testNotificationChannel,
   updateNotificationChannel,
 } from '@/lib/api'
@@ -49,9 +52,10 @@ const testFeedbackMap = reactive<
 >({})
 
 const form = reactive({
-  channel_type: 'feishu' as NotificationChannelType,
+  channel_type: 'desktop' as NotificationChannelType,
   name: '',
   is_enabled: true,
+  sound: true,
   webhook_url: '',
   secret: '',
   clear_secret: false,
@@ -65,20 +69,40 @@ const form = reactive({
 })
 
 const isEditMode = computed(() => Boolean(editingChannel.value))
+const hasDesktopChannel = computed(() =>
+  props.channels.some((ch) => ch.channel_type === 'desktop'),
+)
 
 const CHANNEL_LABELS: Record<string, string> = {
+  desktop: '原生系统弹窗',
   feishu: '飞书机器人',
   dingtalk: '钉钉机器人',
   smtp: 'SMTP 邮件',
 }
 
-function openCreateForm(type: NotificationChannelType = 'feishu'): void {
+function defaultChannelName(type: NotificationChannelType): string {
+  if (type === 'desktop') return '本机系统桌面通知'
+  if (type === 'feishu') return '飞书止损提醒群'
+  if (type === 'dingtalk') return '钉钉告警群'
+  return '个人告警邮箱'
+}
+
+function handleChannelTypeChange(): void {
+  if (!isEditMode.value) {
+    form.name = defaultChannelName(form.channel_type)
+  }
+  formError.value = null
+  ssrfInlineError.value = null
+}
+
+function openCreateForm(type: NotificationChannelType = 'desktop'): void {
   editingChannel.value = null
   formError.value = null
   ssrfInlineError.value = null
   form.channel_type = type
-  form.name = type === 'feishu' ? '飞书止损提醒群' : type === 'dingtalk' ? '钉钉告警群' : '个人告警邮箱'
+  form.name = defaultChannelName(type)
   form.is_enabled = true
+  form.sound = true
   form.webhook_url = ''
   form.secret = ''
   form.clear_secret = false
@@ -104,6 +128,7 @@ function openEditForm(ch: NotificationChannelRead): void {
   form.clear_secret = false
 
   const mf = ch.masked_fields || {}
+  form.sound = mf.sound === undefined ? true : Boolean(mf.sound)
   form.host = String(mf.host ?? 'smtp.qq.com')
   form.port = Number(mf.port ?? 465)
   form.username = String(mf.username ?? '')
@@ -122,6 +147,9 @@ function closeForm(): void {
 }
 
 function buildConfigPayload(): Record<string, unknown> {
+  if (form.channel_type === 'desktop') {
+    return { sound: form.sound }
+  }
   if (form.channel_type === 'feishu') {
     return { webhook_url: form.webhook_url.trim() }
   }
@@ -137,9 +165,42 @@ function buildConfigPayload(): Record<string, unknown> {
     port: Number(form.port),
     username: form.username.trim(),
     password: form.password,
-    from_addr: (form.from_addr.trim() || form.username.trim()),
+    from_addr: form.from_addr.trim() || form.username.trim(),
     to_addr: form.to_addr.trim(),
     use_tls: form.use_tls,
+  }
+}
+
+async function requestBrowserNotificationPermissionIfNeeded(): Promise<void> {
+  if (isTauriDesktopRuntime()) return
+  if (typeof window !== 'undefined' && 'Notification' in window) {
+    if (Notification.permission === 'default') {
+      try {
+        await Notification.requestPermission()
+      } catch {
+        // 忽略受限上下文权限请求异常
+      }
+    }
+  }
+}
+
+async function handleQuickEnableDesktopPopup(): Promise<void> {
+  if (saving.value || hasDesktopChannel.value) return
+  saving.value = true
+  try {
+    await requestBrowserNotificationPermissionIfNeeded()
+    await createNotificationChannel({
+      channel_type: 'desktop',
+      name: '本机系统桌面通知',
+      config: { sound: true },
+      is_enabled: true,
+    })
+    toastStore.push('已开启本机原生操作系统级桌面弹窗通知', 'success')
+    emit('reload')
+  } catch (err) {
+    toastStore.push(err instanceof Error ? err.message : '开启系统弹窗失败', 'error')
+  } finally {
+    saving.value = false
   }
 }
 
@@ -167,6 +228,9 @@ async function handleSaveChannel(): Promise<void> {
 
   saving.value = true
   try {
+    if (form.channel_type === 'desktop') {
+      await requestBrowserNotificationPermissionIfNeeded()
+    }
     const cfg = buildConfigPayload()
     if (isEditMode.value && editingChannel.value) {
       await updateNotificationChannel(editingChannel.value.id, {
@@ -232,10 +296,16 @@ async function handleSendTest(ch: NotificationChannelRead): Promise<void> {
   delete testFeedbackMap[ch.id]
 
   try {
+    if (ch.channel_type === 'desktop') {
+      await requestBrowserNotificationPermissionIfNeeded()
+    }
     const res = await testNotificationChannel(ch.id)
     testFeedbackMap[ch.id] = {
       ok: true,
-      message: `测试推送成功（耗时 ${res.latency_ms}ms），请查看对应群聊或收件箱`,
+      message:
+        ch.channel_type === 'desktop'
+          ? `测试弹窗已投递（耗时 ${res.latency_ms}ms），请留意屏幕角落系统通知中心`
+          : `测试推送成功（耗时 ${res.latency_ms}ms），请查看对应群聊或收件箱`,
     }
     toastStore.push(`「${ch.name}」测试消息发送成功 (${res.latency_ms}ms)`, 'success')
   } catch (err) {
@@ -260,11 +330,21 @@ async function handleSendTest(ch: NotificationChannelRead): Promise<void> {
           <span>通知渠道管理（NotificationAdapter）</span>
         </h2>
         <p class="text-xs text-slate-400 mt-0.5">
-          支持飞书富文本卡片、钉钉机器人（可选 SEC 加签）与异步 SMTP 邮件，自动执行 24h / 6h 冷却去重
+          支持本机原生系统弹窗（托盘后台可弹）、飞书卡片、钉钉机器人（可选 SEC 加签）与 SMTP 邮件，自动 24h / 6h 冷却去重
         </p>
       </div>
 
       <div class="flex flex-wrap items-center gap-1.5">
+        <button
+          v-if="!hasDesktopChannel"
+          type="button"
+          class="text-xs px-3 py-1.5 rounded-xl border border-cyan-400/35 bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25 font-medium inline-flex items-center gap-1 transition"
+          :disabled="saving"
+          @click="handleQuickEnableDesktopPopup"
+        >
+          <Monitor class="w-3.5 h-3.5" />
+          <span>一键开启系统弹窗</span>
+        </button>
         <button
           type="button"
           class="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1"
@@ -318,7 +398,9 @@ async function handleSendTest(ch: NotificationChannelRead): Promise<void> {
             v-model="form.channel_type"
             :disabled="isEditMode"
             class="w-full px-3 py-2 rounded-lg border border-white/15 bg-slate-900/80 text-white disabled:opacity-60"
+            @change="handleChannelTypeChange"
           >
+            <option value="desktop">本机原生系统弹窗（Windows / macOS / Linux）</option>
             <option value="feishu">飞书自定义机器人</option>
             <option value="dingtalk">钉钉自定义机器人</option>
             <option value="smtp">SMTP 邮件推送</option>
@@ -331,14 +413,31 @@ async function handleSendTest(ch: NotificationChannelRead): Promise<void> {
             v-model="form.name"
             type="text"
             maxlength="64"
-            placeholder="例如：个人飞书止损群"
+            placeholder="例如：本机系统桌面通知"
             class="w-full px-3 py-2 rounded-lg border border-white/15 bg-slate-900/80 text-white focus:outline-none focus:border-white/40"
           />
         </div>
       </div>
 
+      <!-- Native OS Desktop Popup Fields -->
+      <template v-if="form.channel_type === 'desktop'">
+        <div class="p-3 rounded-lg border border-cyan-400/20 bg-cyan-500/[0.06] space-y-2 text-slate-300">
+          <div class="text-cyan-200 font-medium">
+            零外部依赖 · 100% 本地系统级投递
+          </div>
+          <p class="text-[11px] text-slate-400 leading-relaxed">
+            无需申请任何第三方 Webhook 或邮箱授权码。即使点击右上角关闭按钮将 SubRadar 最小化隐藏在系统托盘，
+            后台巡检触发订阅临期、API 余额见底或异常暴涨时，也会直接通过 Windows 通知中心 / macOS Notification Center / Linux D-Bus 弹出原生桌面提醒。
+          </p>
+          <label class="inline-flex items-center gap-2 text-slate-200 cursor-pointer pt-0.5">
+            <input v-model="form.sound" type="checkbox" class="rounded border-white/20 bg-slate-900" />
+            <span>弹出通知时播放操作系统默认提示音</span>
+          </label>
+        </div>
+      </template>
+
       <!-- Feishu / DingTalk Fields -->
-      <template v-if="form.channel_type === 'feishu' || form.channel_type === 'dingtalk'">
+      <template v-else-if="form.channel_type === 'feishu' || form.channel_type === 'dingtalk'">
         <div>
           <div class="flex items-center justify-between mb-1">
             <label class="text-slate-400">Webhook URL {{ isEditMode ? '' : '*' }}</label>
@@ -481,7 +580,7 @@ async function handleSendTest(ch: NotificationChannelRead): Promise<void> {
             取消
           </button>
           <button type="submit" class="btn-primary px-4 py-1.5 text-xs" :disabled="saving">
-            {{ saving ? '保存中...' : '加密保存渠道' }}
+            {{ saving ? '保存中...' : '保存通知渠道' }}
           </button>
         </div>
       </div>
@@ -490,9 +589,20 @@ async function handleSendTest(ch: NotificationChannelRead): Promise<void> {
     <!-- Channel List -->
     <div
       v-if="props.channels.length === 0 && !formOpen"
-      class="rounded-xl border border-dashed border-white/12 bg-white/[0.02] p-5 text-center text-xs text-slate-400"
+      class="rounded-xl border border-dashed border-white/12 bg-white/[0.02] p-5 text-center text-xs text-slate-400 space-y-2.5"
     >
-      尚未配置任何告警推送渠道。点击上方「添加飞书 / 添加钉钉 / 添加邮件」接入实时止损通知。
+      <div>尚未配置任何告警推送渠道。推荐直接开启零配置的本机原生系统弹窗，或接入飞书 / 钉钉 / 邮件通知。</div>
+      <div>
+        <button
+          type="button"
+          class="px-3.5 py-1.5 rounded-xl border border-cyan-400/35 bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25 font-medium inline-flex items-center gap-1.5 transition"
+          :disabled="saving"
+          @click="handleQuickEnableDesktopPopup"
+        >
+          <Monitor class="w-3.5 h-3.5" />
+          <span>一键开启原生系统桌面弹窗</span>
+        </button>
+      </div>
     </div>
 
     <div v-else class="space-y-3 text-xs">
@@ -503,7 +613,14 @@ async function handleSendTest(ch: NotificationChannelRead): Promise<void> {
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded bg-white/10 text-slate-200 font-medium">
+            <span
+              class="px-2 py-0.5 rounded font-medium"
+              :class="
+                ch.channel_type === 'desktop'
+                  ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/25'
+                  : 'bg-white/10 text-slate-200'
+              "
+            >
               {{ CHANNEL_LABELS[ch.channel_type] ?? ch.channel_type }}
             </span>
             <span class="font-semibold text-white">{{ ch.name }}</span>
@@ -556,7 +673,7 @@ async function handleSendTest(ch: NotificationChannelRead): Promise<void> {
             @click="handleSendTest(ch)"
           >
             <Send class="w-3.5 h-3.5" />
-            <span>{{ testingIds.has(ch.id) ? '发送测试中...' : '发送测试消息' }}</span>
+            <span>{{ testingIds.has(ch.id) ? '发送测试中...' : ch.channel_type === 'desktop' ? '弹出系统测试通知' : '发送测试消息' }}</span>
           </button>
 
           <div class="flex items-center gap-1.5">

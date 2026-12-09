@@ -10,7 +10,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-ChannelTypeLiteral = Literal["feishu", "dingtalk", "smtp"]
+ChannelTypeLiteral = Literal["desktop", "feishu", "dingtalk", "smtp"]
 
 
 class NotificationChannelRead(BaseModel):
@@ -58,3 +58,22 @@ class NotificationTestResponse(BaseModel):
 
     sent: bool = True
     latency_ms: int
+
+
+class DesktopPopupItemRead(BaseModel):
+    """Tauri 原生外壳拉取的单条操作系统桌面弹窗消息。"""
+
+    seq_id: int
+    event_key: str
+    event_type: str
+    level: str
+    title: str
+    body: str
+    sound: bool
+    created_at: datetime
+
+
+class DesktopPopupDrainResponse(BaseModel):
+    """桌面原生通知批量拉取响应包。"""
+
+    items: list[DesktopPopupItemRead] = Field(default_factory=list)

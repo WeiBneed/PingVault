@@ -33,10 +33,12 @@ export interface HealthResponse {
   version: string
 }
 
-export type BgMode = 'video' | 'static' | 'custom_image' | 'custom_video'
+export type BgMode = 'liquid_glass' | 'video' | 'static' | 'custom_image' | 'custom_video'
+export type ThemePreset = 'glacial_sky' | 'mint_breeze' | 'twilight_crystal' | 'abyss_ocean'
 
 export interface AppearanceConfig {
   bg_mode: BgMode
+  theme_preset: ThemePreset
   custom_bg_url: string
   brightness: number
   power_save: boolean
@@ -240,10 +242,71 @@ export type ProbeType =
   | 'anthropic'
   | 'rdap'
   | 'ssl'
+  | 'moonshot'
+  | 'zhipu'
+  | 'litellm'
+  | 'aliyun_billing'
+  | 'tencent_billing'
+  | 'volcengine_billing'
+  | 'digitalocean'
+  | 'vultr'
+  | 'claude_code'
+  | 'github_copilot'
+  | 'cursor_quota'
+  | 'codex_cli'
+  | 'custom_json'
+  | (string & {})
 
-export type ProbeMode = 'balance' | 'usage' | 'infra'
+export type ProbeMode = 'balance' | 'usage' | 'quota' | 'infra'
 export type ProbeStatus = 'pending' | 'ok' | 'warning' | 'error'
-export type ProbeCurrency = 'CNY' | 'USD' | 'DAYS'
+export type ProbeCurrency = 'CNY' | 'USD' | 'DAYS' | 'PCT'
+
+export interface ProbeCatalogFieldOption {
+  value: string
+  label: string
+}
+
+export interface ProbeCatalogField {
+  key: string
+  label: string
+  placeholder: string
+  input_type: 'text' | 'number' | 'select' | 'checkbox' | string
+  required: boolean
+  default_value: string
+  help_text: string
+  options: ProbeCatalogFieldOption[]
+}
+
+export interface ProbeCatalogItem {
+  probe_type: ProbeType
+  label: string
+  short_badge: string
+  category: string
+  category_label: string
+  driver: string
+  mode: ProbeMode
+  balance_type: string
+  default_currency: ProbeCurrency
+  requires_secret: boolean
+  requires_target: boolean
+  allow_target_override: boolean
+  default_interval_min: number
+  default_threshold: number
+  default_budget: number | null
+  default_spike_limit: number | null
+  target_label: string
+  target_placeholder: string
+  secret_label: string
+  secret_placeholder: string
+  dual_ak_sk: boolean
+  ak_label: string
+  ak_placeholder: string
+  sk_label: string
+  sk_placeholder: string
+  hint: string
+  doc_url: string
+  ext_fields: ProbeCatalogField[]
+}
 
 export interface ProbeHeartbeatItem {
   status: ProbeStatus | string
@@ -339,7 +402,7 @@ export interface ProbeCheckAllResponse {
   error_count: number
 }
 
-export type NotificationChannelType = 'feishu' | 'dingtalk' | 'smtp'
+export type NotificationChannelType = 'desktop' | 'feishu' | 'dingtalk' | 'smtp'
 
 export interface NotificationChannelRead {
   id: number
@@ -368,6 +431,21 @@ export interface NotificationChannelUpdatePayload {
 export interface NotificationTestResponse {
   sent: boolean
   latency_ms: number
+}
+
+export interface DesktopPopupItemRead {
+  seq_id: number
+  event_key: string
+  event_type: string
+  level: string
+  title: string
+  body: string
+  sound: boolean
+  created_at: string
+}
+
+export interface DesktopPopupDrainResponse {
+  items: DesktopPopupItemRead[]
 }
 
 export interface SettingsUpdatePayload {

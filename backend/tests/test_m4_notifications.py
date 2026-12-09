@@ -33,6 +33,7 @@ from app.services.notifications import (
     SmtpEmailNotificationAdapter,
     build_signed_dingtalk_url,
     compute_dingtalk_signature,
+    desktop_popup_queue,
     dispatch_alert_events,
     mount_default_probe_alert_hook,
     scan_and_dispatch_expiring_subscriptions,
@@ -471,3 +472,67 @@ async def test_notifications_rest_api_secret_preservation_test_endpoint_and_prob
             ).scalars().all()
             assert len(logs) == 1
             assert logs[0].status == "sent"
+
+
+async def test_native_desktop_notification_channel_cooldown_and_drain_queue(
+    init_schema: None,
+) -> None:
+    """验证原生操作系统级桌面弹窗渠道（`desktop`）零配置创建、测试推送、24h 冷却去重与原子队列拉取。"""
+    desktop_popup_queue.clear()
+    app = create_app()
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+        # 1. 零敏感凭证一键创建 desktop 原生系统弹窗渠道
+        create_resp = await client.post(
+            "/api/v1/notifications",
+            json={
+                "channel_type": "desktop",
+                "name": "本机系统桌面通知",
+                "config": {"sound": False},
+                "is_enabled": True,
+            },
+        )
+        assert create_resp.status_code == 201
+        ch_data = create_resp.json()
+        ch_id = ch_data["id"]
+        assert ch_data["channel_type"] == "desktop"
+        assert ch_data["masked_fields"]["has_valid_credentials"] is True
+        assert ch_data["masked_fields"]["sound"] is False
+
+        # 2. 触发测试弹窗 -> 推入内存队列，由 Tauri 原生外壳通过 /desktop/drain 原子取走
+        test_resp = await client.post(f"/api/v1/notifications/{ch_id}/test")
+        assert test_resp.status_code == 200
+        assert test_resp.json()["sent"] is True
+
+        drain_1 = await client.post("/api/v1/notifications/desktop/drain?limit=10")
+        assert drain_1.status_code == 200
+        items_1 = drain_1.json()["items"]
+        assert len(items_1) == 1
+        assert items_1[0]["title"] == "【SubRadar】连通性测试"
+        assert items_1[0]["sound"] is False
+
+        # 二次拉取已清空，不会重复弹窗
+        drain_empty = await client.post("/api/v1/notifications/desktop/drain?limit=10")
+        assert drain_empty.status_code == 200
+        assert drain_empty.json()["items"] == []
+
+        # 3. 真实业务告警进入冷却分发器：首次投递入队并写 sent 日志，24h 内重复触发自动冷却抑制
+        session_maker = db_manager.get_session_maker()
+        t0 = datetime(2026, 12, 7, 9, 0, tzinfo=UTC)
+        evt = AlertEvent(
+            event_key="sub:99:due_3d:2026-12-10",
+            event_type="sub_expiring",
+            level="warning",
+            title="【SubRadar】订阅续费临期提醒：Cursor Pro",
+            content="将在 3 天后自动续费 $20.00",
+        )
+        async with session_maker() as s:
+            sent_first = await dispatch_alert_events(s, [evt], now_utc=t0)
+            sent_dup = await dispatch_alert_events(s, [evt], now_utc=t0 + timedelta(hours=2))
+            assert sent_first == 1
+            assert sent_dup == 0
+
+        drain_2 = await client.post("/api/v1/notifications/desktop/drain?limit=10")
+        items_2 = drain_2.json()["items"]
+        assert len(items_2) == 1
+        assert items_2[0]["event_key"] == "sub:99:due_3d:2026-12-10"

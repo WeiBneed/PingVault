@@ -17,6 +17,12 @@ from app.services.notifications.base import (
     NotificationAdapter,
     NotificationDeliveryError,
 )
+from app.services.notifications.desktop import (
+    DesktopNotificationAdapter,
+    DesktopPopupMessage,
+    DesktopPopupQueue,
+    desktop_popup_queue,
+)
 from app.services.notifications.dingtalk import (
     DingTalkNotificationAdapter,
     build_signed_dingtalk_url,
@@ -27,6 +33,9 @@ from app.services.notifications.smtp_email import SmtpEmailNotificationAdapter
 
 __all__ = [
     "AlertEvent",
+    "DesktopNotificationAdapter",
+    "DesktopPopupMessage",
+    "DesktopPopupQueue",
     "DingTalkNotificationAdapter",
     "FeishuNotificationAdapter",
     "NotificationAdapter",
@@ -36,6 +45,7 @@ __all__ = [
     "compute_dingtalk_signature",
     "create_notification_channel",
     "delete_notification_channel",
+    "desktop_popup_queue",
     "dispatch_alert_events",
     "get_notification_adapter",
     "list_notification_channels",

@@ -193,10 +193,11 @@ async def test_background_magic_bytes_validation_size_limit_and_old_file_cleanup
         # 超限失败绝不破坏当前正在生效的第二份视频文件
         assert second_file.is_file()
 
-        # 5. DELETE 恢复默认海浪并删除自定义文件
+        # 5. DELETE 恢复默认清爽液态玻璃主题并删除自定义文件
         del_resp = await client.delete("/api/v1/settings/background")
         assert del_resp.status_code == 200
-        assert del_resp.json()["bg_mode"] == "video"
+        assert del_resp.json()["bg_mode"] == "liquid_glass"
+        assert del_resp.json()["theme_preset"] == "glacial_sky"
         assert del_resp.json()["custom_bg_url"] == ""
         assert not second_file.exists()
 
