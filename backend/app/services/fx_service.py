@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.setting import AppSetting
 
-logger = logging.getLogger("subradar.fx")
+logger = logging.getLogger("pingvault.fx")
 
 SUPPORTED_CURRENCIES: tuple[str, ...] = ("CNY", "USD", "EUR", "HKD", "JPY", "GBP")
 

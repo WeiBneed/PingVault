@@ -1,8 +1,8 @@
-"""Tauri v2 桌面端隐藏边车进程入口（`subradar-engine`，工程规范 §14.1 / §14.3）。
+"""Tauri v2 桌面端隐藏边车进程入口（`pingvault-engine`，工程规范 §14.1 / §14.3）。
 
 职责与跨平台冻结约束：
 1. 接收 Tauri 主进程传入的 `--host`、`--port`（动态空闲端口）与 `--data-dir`（操作系统标准用户数据目录）；
-2. 在导入/实例化应用前将 `SUBRADAR_DATA_DIR` 写入环境变量并清空配置缓存，确保 SQLite、`.master_key` 与上传文件 100% 落在系统用户目录而非只读安装目录；
+2. 在导入/实例化应用前将 `PINGVAULT_DATA_DIR` 写入环境变量并清空配置缓存，确保 SQLite、`.master_key` 与上传文件 100% 落在系统用户目录而非只读安装目录；
 3. 在无外部 `alembic` CLI 的 PyInstaller 单文件冻结环境下，使用 SQLAlchemy 元数据幂等初始化全部 7 张核心表与复合索引，并同步烙印 `alembic_version`（`0001_initial_schema`）保持与 CLI 迁移双向兼容；
 4. 显式设置 `log_config=None`、`use_colors=False`、`workers=1` 启动 `uvicorn.Server`，彻底消除 Windows 无控制台（`sys.stdout is None`）下 `uvicorn` 默认 `isatty()` 崩溃及多实例调度问题。
 """
@@ -32,8 +32,8 @@ INITIAL_ALEMBIC_REVISION = "0001_initial_schema"
 def parse_sidecar_args(argv: list[str] | None = None) -> argparse.Namespace:
     """解析 Tauri 主进程传递的命令行启动参数。"""
     parser = argparse.ArgumentParser(
-        prog="subradar-engine",
-        description="SubRadar Desktop Local-First Sidecar Engine",
+        prog="pingvault-engine",
+        description="PingVault Desktop Local-First Sidecar Engine",
     )
     parser.add_argument(
         "--host",
@@ -48,7 +48,7 @@ def parse_sidecar_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--data-dir",
-        default=os.environ.get("SUBRADAR_DATA_DIR", ""),
+        default=os.environ.get("PINGVAULT_DATA_DIR", ""),
         help="OS-standard user application data directory",
     )
     return parser.parse_args(argv)
@@ -67,7 +67,7 @@ async def bootstrap_sidecar_schema(data_dir: Path | None = None) -> None:
     if data_dir is not None:
         resolved = data_dir.expanduser().resolve()
         resolved.mkdir(parents=True, exist_ok=True)
-        os.environ["SUBRADAR_DATA_DIR"] = str(resolved)
+        os.environ["PINGVAULT_DATA_DIR"] = str(resolved)
         get_settings.cache_clear()
         security_manager.reset_cache()
         db_manager.reset_cache()

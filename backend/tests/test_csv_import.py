@@ -26,7 +26,7 @@ def _build_wechat_utf8_sig_sample() -> bytes:
     csv_text = "\n".join(
         [
             "微信支付账单明细,,,,,,,,,",
-            "微信昵称：[SubRadar测试用户],,,,,,,,,",
+            "微信昵称：[PingVault测试用户],,,,,,,,,",
             "起始时间：[2026-09-01 00:00:00] 终止时间：[2026-12-05 23:59:59],,,,,,,,,",
             "导出类型：[全部],,,,,,,,,",
             "----------------------微信支付账单明细列表--------------------,,,,,,,,,",
@@ -57,7 +57,7 @@ def _build_alipay_gb18030_sample() -> bytes:
         [
             "------------------------------------------------------------------------------------",
             "支付宝交易记录明细查询",
-            "账号:[demo@subradar.dev]",
+            "账号:[demo@pingvault.dev]",
             "起始日期:[2026-01-01 00:00:00]    终止日期:[2026-12-05 23:59:59]",
             "---------------------------------交易记录明细列表------------------------------------",
             "交易时间              ,交易分类  ,交易对方            ,对方账号 ,商品说明                      ,收/支 ,金额      ,收/付款方式 ,交易状态    ,交易订单号 ,商家订单号 ,备注",
@@ -84,7 +84,7 @@ def _build_alipay_gb18030_sample() -> bytes:
 
 
 async def test_wechat_utf8_sig_mining_price_hike_and_idempotent_reupload(tmp_path: Path) -> None:
-    settings = Settings(subradar_data_dir=tmp_path / "csv_wx_test")
+    settings = Settings(pingvault_data_dir=tmp_path / "csv_wx_test")
     engine = build_async_engine(settings)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
@@ -158,7 +158,7 @@ async def test_wechat_utf8_sig_mining_price_hike_and_idempotent_reupload(tmp_pat
 
 
 async def test_alipay_gb18030_mining_and_weekly_takeout_guard(tmp_path: Path) -> None:
-    settings = Settings(subradar_data_dir=tmp_path / "csv_ali_test")
+    settings = Settings(pingvault_data_dir=tmp_path / "csv_ali_test")
     engine = build_async_engine(settings)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)

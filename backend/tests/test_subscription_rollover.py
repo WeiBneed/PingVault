@@ -64,7 +64,7 @@ def test_yearly_leap_day_quarterly_and_weekly_rollover() -> None:
 
 
 async def test_db_rollover_converts_trial_and_skips_inactive(tmp_path: Path) -> None:
-    settings = Settings(subradar_data_dir=tmp_path / "rollover_db")
+    settings = Settings(pingvault_data_dir=tmp_path / "rollover_db")
     engine = build_async_engine(settings)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)

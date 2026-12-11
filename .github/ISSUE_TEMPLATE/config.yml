@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 📖 README & 使用文档
+    url: https://github.com/WeiBneed/PingVault#readme
+    about: 查看安装指南、探针能力与常见问题

@@ -23,9 +23,9 @@ def _feishu_header_template(level: str) -> str:
 
 
 def build_feishu_card_payload(event: AlertEvent) -> dict[str, Any]:
-    """构造飞书自定义机器人 `interactive` 结构化卡片报文（标题固定带 `【SubRadar】` 兼容关键词安全策略）。"""
+    """构造飞书自定义机器人 `interactive` 结构化卡片报文（标题固定带 `【PingVault】` 兼容关键词安全策略）。"""
     clean_title = (
-        event.title if event.title.startswith("【SubRadar】") else f"【SubRadar】{event.title}"
+        event.title if event.title.startswith("【PingVault】") else f"【PingVault】{event.title}"
     )
     ts_str = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
 

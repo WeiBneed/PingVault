@@ -69,7 +69,7 @@ class DatabaseManager:
     """惰性引擎与会话工厂管理器。
 
     设计目的：严禁在模块导入期提前读取配置或绑定真实数据库文件，
-    确保 pytest fixture 通过环境变量切换 SUBRADAR_DATA_DIR 时能完全隔离测试库。
+    确保 pytest fixture 通过环境变量切换 PINGVAULT_DATA_DIR 时能完全隔离测试库。
     """
 
     def __init__(self) -> None:

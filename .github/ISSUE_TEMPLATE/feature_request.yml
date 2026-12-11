@@ -1,0 +1,34 @@
+name: Feature Request / New Probe
+description: Suggest a new feature or a new probe adapter for PingVault
+title: "[Feat]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        欢迎提出新功能建议或新的 AI / 基础设施探针适配需求！
+  - type: dropdown
+    id: category
+    attributes:
+      label: 需求类型 / Category
+      options:
+        - 新探针驱动（AI 额度 / 余额 / 基础设施）
+        - 订阅管理 / 账单分析功能
+        - 通知渠道扩展
+        - 桌面端体验 / UI 优化
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: 使用场景与痛点 / Problem & Motivation
+      placeholder: 你希望解决什么问题？例如：希望支持自动探测 XXX 平台的 API 余额...
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: 期望方案或参考文档 / Proposed Solution
+      description: 如果是新探针，欢迎附上该平台的官方余额/用量 API 文档链接。
+      placeholder: 官方 API 文档链接或交互设想...

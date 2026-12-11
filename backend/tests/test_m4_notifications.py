@@ -118,7 +118,7 @@ def test_dingtalk_sec_hmac_sha256_signature_vector() -> None:
 
 
 async def test_feishu_dingtalk_and_smtp_adapters_format_and_ssrf(mock_public_ssrf: None) -> None:
-    """验证飞书富文本卡片、钉钉【SubRadar】前缀 + 加签请求、非阻塞 SMTP 投递及 SSRF 拦截。"""
+    """验证飞书富文本卡片、钉钉【PingVault】前缀 + 加签请求、非阻塞 SMTP 投递及 SSRF 拦截。"""
     event = AlertEvent(
         event_key="probe:1:low_balance",
         event_type="low_balance",
@@ -139,9 +139,9 @@ async def test_feishu_dingtalk_and_smtp_adapters_format_and_ssrf(mock_public_ssr
     await feishu.send(event, {"webhook_url": "https://open.feishu.cn/open-apis/bot/v2/hook/feishu1234567890"})
     assert len(feishu_seen) == 1
     assert feishu_seen[0]["msg_type"] == "interactive"
-    assert feishu_seen[0]["card"]["header"]["title"]["content"].startswith("【SubRadar】")
+    assert feishu_seen[0]["card"]["header"]["title"]["content"].startswith("【PingVault】")
 
-    # 2. 钉钉加签与正文【SubRadar】前缀双兼容验证
+    # 2. 钉钉加签与正文【PingVault】前缀双兼容验证
     ding_urls: list[str] = []
     ding_bodies: list[dict[str, Any]] = []
 
@@ -160,8 +160,8 @@ async def test_feishu_dingtalk_and_smtp_adapters_format_and_ssrf(mock_public_ssr
     )
     assert len(ding_urls) == 1
     assert "timestamp=" in ding_urls[0] and "sign=" in ding_urls[0]
-    assert "【SubRadar】" in ding_bodies[0]["markdown"]["title"]
-    assert "【SubRadar】" in ding_bodies[0]["markdown"]["text"]
+    assert "【PingVault】" in ding_bodies[0]["markdown"]["title"]
+    assert "【PingVault】" in ding_bodies[0]["markdown"]["text"]
 
     # 3. SMTP 异步线程池投递验证
     sent_emails: list[EmailMessage] = []
@@ -185,7 +185,7 @@ async def test_feishu_dingtalk_and_smtp_adapters_format_and_ssrf(mock_public_ssr
         },
     )
     assert len(sent_emails) == 1
-    assert str(sent_emails[0]["Subject"]).startswith("【SubRadar】")
+    assert str(sent_emails[0]["Subject"]).startswith("【PingVault】")
 
     # 4. SSRF 拦截回环 Webhook / SMTP
     with pytest.raises(SSRFBlockedError):
@@ -254,14 +254,14 @@ async def test_cooldown_24h_vs_6h_spike_failed_retry_and_subscription_due_days(
             event_key="probe:10:low_balance",
             event_type="low_balance",
             level="warning",
-            title="【SubRadar】余额过低",
+            title="【PingVault】余额过低",
             content="余额低于 ¥10",
         )
         spike_event = AlertEvent(
             event_key="probe:10:usage_spike",
             event_type="usage_spike",
             level="warning",  # 传入 warning 也应被强制升级为 critical
-            title="【SubRadar】消耗暴涨",
+            title="【PingVault】消耗暴涨",
             content="单小时超限",
         )
 
@@ -419,7 +419,7 @@ async def test_notifications_rest_api_secret_preservation_test_endpoint_and_prob
         assert test_ok.status_code == 200
         assert test_ok.json()["sent"] is True
         assert test_ok.json()["latency_ms"] >= 1
-        assert delivered_titles[-1] == "【SubRadar】连通性测试"
+        assert delivered_titles[-1] == "【PingVault】连通性测试"
 
         # 4. 上游签名错误 -> 400 NOTIFICATION_SEND_FAILED
         should_fail["flag"] = True
@@ -508,7 +508,7 @@ async def test_native_desktop_notification_channel_cooldown_and_drain_queue(
         assert drain_1.status_code == 200
         items_1 = drain_1.json()["items"]
         assert len(items_1) == 1
-        assert items_1[0]["title"] == "【SubRadar】连通性测试"
+        assert items_1[0]["title"] == "【PingVault】连通性测试"
         assert items_1[0]["sound"] is False
 
         # 二次拉取已清空，不会重复弹窗
@@ -523,7 +523,7 @@ async def test_native_desktop_notification_channel_cooldown_and_drain_queue(
             event_key="sub:99:due_3d:2026-12-10",
             event_type="sub_expiring",
             level="warning",
-            title="【SubRadar】订阅续费临期提醒：Cursor Pro",
+            title="【PingVault】订阅续费临期提醒：Cursor Pro",
             content="将在 3 天后自动续费 $20.00",
         )
         async with session_maker() as s:

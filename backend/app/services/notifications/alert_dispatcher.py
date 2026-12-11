@@ -37,7 +37,7 @@ from app.services.notifications.smtp_email import SmtpEmailNotificationAdapter
 from app.services.probe_service import ProbeAlertSignal, register_probe_alert_hook
 from app.services.subscription_service import get_local_today, rollover_due_subscriptions
 
-logger = logging.getLogger("subradar.alert_dispatcher")
+logger = logging.getLogger("pingvault.alert_dispatcher")
 
 DEFAULT_COOLDOWN_HOURS = 24
 SPIKE_COOLDOWN_HOURS = 6
@@ -399,7 +399,7 @@ async def send_test_notification(
     adapter_factory: NotificationAdapterFactory | None = None,
 ) -> int:
     """立即向指定渠道发送一条标准测试消息（工程规范 §5.5）：
-    - 标题固定带 `【SubRadar】连通性测试`；
+    - 标题固定带 `【PingVault】连通性测试`；
     - 成功返回毫秒耗时 `latency_ms`；
     - 失败抛出 `400 NOTIFICATION_SEND_FAILED` 并附带脱敏后的具体上游错误说明。
     """
@@ -420,8 +420,8 @@ async def send_test_notification(
         event_key=f"test:channel:{channel.id}",
         event_type="test",
         level="info",
-        title="【SubRadar】连通性测试",
-        content=f"这是一条来自 SubRadar 的通知连通性测试消息（渠道：{channel.name} / {channel.channel_type}）。若您收到此消息，说明告警推送链路完全正常！",
+        title="【PingVault】连通性测试",
+        content=f"这是一条来自 PingVault 的通知连通性测试消息（渠道：{channel.name} / {channel.channel_type}）。若您收到此消息，说明告警推送链路完全正常！",
     )
 
     adapter = factory(channel.channel_type)

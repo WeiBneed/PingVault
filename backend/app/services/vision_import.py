@@ -38,7 +38,7 @@ from app.services.templates_data import (
     match_template_by_name,
 )
 
-logger = logging.getLogger("subradar.vision")
+logger = logging.getLogger("pingvault.vision")
 
 DEFAULT_AI_BASE_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1"
 DEFAULT_AI_MODEL = "qwen-vl-plus"
@@ -229,7 +229,7 @@ async def update_system_settings(
         clean_url = payload.ai_base_url.strip()
         await validate_target_ssrf(
             clean_url,
-            allow_local=cfg.subradar_allow_local_ai_url,
+            allow_local=cfg.pingvault_allow_local_ai_url,
             field="ai_base_url",
         )
         await _upsert_app_setting(session, "ai.base_url", clean_url)
@@ -352,7 +352,7 @@ async def test_ai_connectivity(
 
     await validate_target_ssrf(
         base_url,
-        allow_local=cfg.subradar_allow_local_ai_url,
+        allow_local=cfg.pingvault_allow_local_ai_url,
         field="base_url",
     )
 
@@ -541,7 +541,7 @@ async def import_screenshot_bytes_to_inbox(
 
     await validate_target_ssrf(
         base_url,
-        allow_local=cfg.subradar_allow_local_ai_url,
+        allow_local=cfg.pingvault_allow_local_ai_url,
         field="ai_base_url",
     )
 

@@ -19,7 +19,7 @@
     "active": true,
     "targets": "all",
     "externalBin": [
-      "binaries/subradar-engine"
+      "binaries/pingvault-engine"
     ],
     "icon": [
       "icons/32x32.png",

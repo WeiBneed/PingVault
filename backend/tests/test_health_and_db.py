@@ -69,9 +69,9 @@ def test_db_manager_lazy_binding_and_test_isolation(
     # 2. First access binds strictly to isolated_env, never REPO_ROOT/data
     active_engine = db_manager.get_engine()
     assert active_engine.url.database is not None
-    assert Path(active_engine.url.database).resolve() == (isolated_env / "subradar.db").resolve()
+    assert Path(active_engine.url.database).resolve() == (isolated_env / "pingvault.db").resolve()
     assert Path(active_engine.url.database).resolve() != (
-        REPO_ROOT / "data" / "subradar.db"
+        REPO_ROOT / "data" / "pingvault.db"
     ).resolve()
 
     app = create_app()
@@ -95,9 +95,9 @@ def test_db_manager_lazy_binding_and_test_isolation(
         assert res.status_code == 200
         assert res.json() == {"value": "85"}
 
-    # 3. Switching SUBRADAR_DATA_DIR dynamically rebinds get_db_session() to an empty second DB
+    # 3. Switching PINGVAULT_DATA_DIR dynamically rebinds get_db_session() to an empty second DB
     second_dir = tmp_path / "data_second"
-    monkeypatch.setenv("SUBRADAR_DATA_DIR", str(second_dir))
+    monkeypatch.setenv("PINGVAULT_DATA_DIR", str(second_dir))
     get_settings.cache_clear()
 
     with TestClient(app) as client:
@@ -108,12 +108,12 @@ def test_db_manager_lazy_binding_and_test_isolation(
     rebound_engine = db_manager.get_engine()
     # Note: TestClient lifespan exit disposed db_manager, so get_engine() lazily re-creates on second_dir
     assert rebound_engine.url.database is not None
-    assert Path(rebound_engine.url.database).resolve() == (second_dir / "subradar.db").resolve()
+    assert Path(rebound_engine.url.database).resolve() == (second_dir / "pingvault.db").resolve()
     db_manager.reset_cache()
 
 
 async def test_sqlite_pragmas_numeric_precision_and_fk_cascades(tmp_path: Path) -> None:
-    settings = Settings(subradar_data_dir=tmp_path / "db_test")
+    settings = Settings(pingvault_data_dir=tmp_path / "db_test")
     test_engine = build_async_engine(settings)
 
     async with test_engine.begin() as conn:

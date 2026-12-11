@@ -281,7 +281,7 @@ async def test_backup_export_zero_plaintext_same_key_restore_and_cross_machine_k
         # 1. 导出备份并严格核验零明文泄露
         exp_resp = await client.get("/api/v1/backup/export")
         assert exp_resp.status_code == 200
-        assert "attachment; filename=\"subradar_backup_" in exp_resp.headers.get("content-disposition", "")
+        assert "attachment; filename=\"pingvault_backup_" in exp_resp.headers.get("content-disposition", "")
         exported_text = exp_resp.text
         assert raw_probe_secret not in exported_text
         assert raw_webhook_url not in exported_text
@@ -325,7 +325,7 @@ async def test_backup_export_zero_plaintext_same_key_restore_and_cross_machine_k
 
         # 4. 切换为全新 32B 主密钥模拟【异机迁移未拷贝 .master_key】再执行导入恢复
         new_machine_hex_key = secrets.token_hex(32)
-        monkeypatch.setenv("SUBRADAR_MASTER_KEY", new_machine_hex_key)
+        monkeypatch.setenv("PINGVAULT_MASTER_KEY", new_machine_hex_key)
         get_settings.cache_clear()
         security_manager.reset_cache()
 

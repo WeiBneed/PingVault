@@ -1,0 +1,53 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in PingVault
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈问题！请尽量填写以下信息，帮助我们快速定位和修复。
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述 / What happened?
+      description: 请清晰地描述你遇到了什么问题，以及预期行为是什么。
+      placeholder: 例如：点击「立即探测」后，OpenAI 探针一直显示超时...
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+      placeholder: |
+        1. 打开 PingVault
+        2. 进入「...」页面
+        3. 点击「...」
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: 操作系统 / Operating System
+      options:
+        - Windows 11
+        - Windows 10
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Linux (AppImage / deb)
+        - Source / Dev Mode
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: PingVault 版本 / Version
+      placeholder: 例如：v1.0.1
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 相关日志或截图 / Logs or screenshots
+      description: 请注意脱敏，切勿在日志或截图中暴露你的 API Key 或主密钥。
+      render: text

@@ -32,16 +32,16 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    subradar_data_dir: Path = REPO_ROOT / "data"
-    subradar_database_url: str = ""
-    subradar_master_key: str = ""
-    subradar_timezone: str = "Asia/Shanghai"
-    subradar_allow_local_ai_url: bool = False
-    subradar_log_level: str = "INFO"
+    pingvault_data_dir: Path = REPO_ROOT / "data"
+    pingvault_database_url: str = ""
+    pingvault_master_key: str = ""
+    pingvault_timezone: str = "Asia/Shanghai"
+    pingvault_allow_local_ai_url: bool = False
+    pingvault_log_level: str = "INFO"
     port: int = 8000
     version: str = "1.0.0"
 
-    @field_validator("subradar_data_dir", mode="before")
+    @field_validator("pingvault_data_dir", mode="before")
     @classmethod
     def _resolve_data_dir(cls, value: str | Path) -> Path:
         """将相对路径（如 ./data）统一锚定至项目根目录，避免从 backend/ 子目录启动时路径漂移。"""
@@ -52,7 +52,7 @@ class Settings(BaseSettings):
 
     @property
     def data_dir(self) -> Path:
-        return self.subradar_data_dir
+        return self.pingvault_data_dir
 
     @property
     def uploads_dir(self) -> Path:
@@ -69,15 +69,15 @@ class Settings(BaseSettings):
     @property
     def database_url(self) -> str:
         """未显式指定外部数据库 URL 时，默认拼接本地 SQLite 异步连接串。"""
-        if self.subradar_database_url.strip():
-            return self.subradar_database_url.strip()
-        db_file = (self.data_dir / "subradar.db").as_posix()
+        if self.pingvault_database_url.strip():
+            return self.pingvault_database_url.strip()
+        db_file = (self.data_dir / "pingvault.db").as_posix()
         return f"sqlite+aiosqlite:///{db_file}"
 
     @property
     def tz(self) -> ZoneInfo:
         """返回业务基准时区对象（用于账单倒计时与每日定时巡检）。"""
-        return ZoneInfo(self.subradar_timezone)
+        return ZoneInfo(self.pingvault_timezone)
 
 
 @lru_cache(maxsize=1)

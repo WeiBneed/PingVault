@@ -13,9 +13,9 @@ from app.core.security import security_manager
 @pytest.fixture(autouse=True)
 def isolated_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     data_dir = tmp_path / "data"
-    monkeypatch.setenv("SUBRADAR_DATA_DIR", str(data_dir))
-    monkeypatch.delenv("SUBRADAR_MASTER_KEY", raising=False)
-    monkeypatch.delenv("SUBRADAR_DATABASE_URL", raising=False)
+    monkeypatch.setenv("PINGVAULT_DATA_DIR", str(data_dir))
+    monkeypatch.delenv("PINGVAULT_MASTER_KEY", raising=False)
+    monkeypatch.delenv("PINGVAULT_DATABASE_URL", raising=False)
     get_settings.cache_clear()
     security_manager.reset_cache()
     db_manager.reset_cache()

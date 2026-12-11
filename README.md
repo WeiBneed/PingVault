@@ -8,11 +8,11 @@
 
 **简体中文** · [English](README_EN.md)
 
-[![Latest Release](https://img.shields.io/github/v/release/hjbniubi/SubRadar?style=for-the-badge&logo=github&label=下载桌面客户端&color=22d3ee)](https://github.com/hjbniubi/SubRadar/releases/latest)
-[![Build Status](https://img.shields.io/github/actions/workflow/status/hjbniubi/SubRadar/ci.yml?branch=main&style=for-the-badge&logo=githubactions&label=CI)](https://github.com/hjbniubi/SubRadar/actions)
+[![Latest Release](https://img.shields.io/github/v/release/WeiBneed/PingVault?style=for-the-badge&logo=github&label=下载桌面客户端&color=22d3ee)](https://github.com/WeiBneed/PingVault/releases/latest)
+[![Build Status](https://img.shields.io/github/actions/workflow/status/WeiBneed/PingVault/ci.yml?branch=main&style=for-the-badge&logo=githubactions&label=CI)](https://github.com/WeiBneed/PingVault/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-34d399?style=for-the-badge)](LICENSE)
 
-[**📥 前往 Releases 下载安装包（Windows / macOS / Linux）**](https://github.com/hjbniubi/SubRadar/releases/latest)
+[**📥 前往 Releases 下载安装包（Windows / macOS / Linux）**](https://github.com/WeiBneed/PingVault/releases/latest)
 
 </div>
 
@@ -34,7 +34,7 @@
 
 ## 📥 下载与安装（零依赖开箱即用）
 
-请点击进入 **[GitHub Releases 最新发行版页面](https://github.com/hjbniubi/SubRadar/releases/latest)**，在底部的 **Assets** 栏下载对应系统的安装包：
+请点击进入 **[GitHub Releases 最新发行版页面](https://github.com/WeiBneed/PingVault/releases/latest)**，在底部的 **Assets** 栏下载对应系统的安装包：
 
 | 操作系统 | 下载安装包格式 | 安装与系统托盘说明 | 本地数据隔离目录（升级重装不丢数据） |
 | :--- | :--- | :--- | :--- |
@@ -79,14 +79,14 @@
 
 ```mermaid
 flowchart LR
-    subgraph DesktopApp["SubRadar 原生桌面应用 (Tauri v2)"]
+    subgraph DesktopApp["PingVault 原生桌面应用 (Tauri v2)"]
         Win["原生无边框/毛玻璃窗口\n(Vue 3 + TypeScript + Tailwind)"]
         Tray["系统托盘常驻\n(关闭窗口后台持续巡检)"]
-        Engine["subradar-engine 隐藏边车进程\n(FastAPI + APScheduler + 8 类探针)"]
+        Engine["pingvault-engine 隐藏边车进程\n(FastAPI + APScheduler + 8 类探针)"]
     end
 
     subgraph UserDisk["系统用户数据目录 (AppData / Application Support)"]
-        DB[("SQLite WAL\nsubradar.db")]
+        DB[("SQLite WAL\npingvault.db")]
         KEY[".master_key\n(32B AES-256-GCM)"]
         UP["uploads/ & logs/"]
     end
@@ -133,7 +133,7 @@ npx @tauri-apps/cli@latest build
 仓库已配置 GitHub Actions 四路跨平台自动打包流水线（[`.github/workflows/release-desktop.yml`](.github/workflows/release-desktop.yml)）。推送 `v*` 标签后，GitHub 云端将自动编译出 Windows `.exe/.msi`、macOS `.dmg`（M 芯片 + Intel）和 Linux `.deb/.AppImage` 并发布到 Releases 页面：
 
 ```bash
-git tag -a v1.0.0 -m "Release SubRadar v1.0.0"
+git tag -a v1.0.0 -m "Release PingVault v1.0.0"
 git push origin main --tags
 ```
 
