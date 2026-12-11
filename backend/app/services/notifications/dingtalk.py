@@ -51,9 +51,9 @@ def build_signed_dingtalk_url(
 
 
 def build_dingtalk_markdown_payload(event: AlertEvent) -> dict[str, Any]:
-    """构造钉钉 Markdown 消息体：标题与正文均强制携带 `【SubRadar】` 前缀以同时兼容纯关键词安全模式。"""
+    """构造钉钉 Markdown 消息体：标题与正文均强制携带 `【PingVault】` 前缀以同时兼容纯关键词安全模式。"""
     clean_title = (
-        event.title if event.title.startswith("【SubRadar】") else f"【SubRadar】{event.title}"
+        event.title if event.title.startswith("【PingVault】") else f"【PingVault】{event.title}"
     )
     level_badge = (
         "🚨 **紧急止损**"

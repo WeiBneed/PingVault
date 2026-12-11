@@ -1,4 +1,4 @@
-"""Initialize all 7 core SubRadar tables and composite indexes.
+"""Initialize all 7 core PingVault tables and composite indexes.
 
 Revision ID: 0001_initial_schema
 Revises:

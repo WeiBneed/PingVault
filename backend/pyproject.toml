@@ -1,7 +1,7 @@
 [project]
-name = "subradar-backend"
+name = "pingvault-backend"
 version = "1.0.0"
-description = "SubRadar Local-First Subscription, AI Balance & Infra Radar Backend"
+description = "PingVault Local-First Subscription, AI Balance & Infra Radar Backend"
 requires-python = ">=3.11"
 
 [tool.ruff]

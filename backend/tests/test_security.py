@@ -17,7 +17,7 @@ from app.core.security import (
 
 
 def test_aes_gcm_random_nonce_and_roundtrip(tmp_path: Path) -> None:
-    settings = Settings(subradar_data_dir=tmp_path / "data")
+    settings = Settings(pingvault_data_dir=tmp_path / "data")
     plaintext = "sk-live-secret-token-1234567890"
 
     ct1 = encrypt_str(plaintext, settings=settings)
@@ -31,7 +31,7 @@ def test_aes_gcm_random_nonce_and_roundtrip(tmp_path: Path) -> None:
 
 
 def test_tampered_ciphertext_raises_invalid_tag(tmp_path: Path) -> None:
-    settings = Settings(subradar_data_dir=tmp_path / "data")
+    settings = Settings(pingvault_data_dir=tmp_path / "data")
     ct = encrypt_str("sk-sensitive-value-abcdef", settings=settings)
 
     raw_b64 = ct.removeprefix("v1:")
@@ -49,7 +49,7 @@ def test_tampered_ciphertext_raises_invalid_tag(tmp_path: Path) -> None:
 
 def test_master_key_persistence_and_env_override(tmp_path: Path) -> None:
     data_dir = tmp_path / "data"
-    settings = Settings(subradar_data_dir=data_dir)
+    settings = Settings(pingvault_data_dir=data_dir)
 
     key_first = load_or_create_master_key(settings)
     assert len(key_first) == 32
@@ -61,11 +61,11 @@ def test_master_key_persistence_and_env_override(tmp_path: Path) -> None:
 
     # Explicit 64-char hex env key overrides file key
     hex_key = "ab" * 32
-    env_settings = Settings(subradar_data_dir=data_dir, subradar_master_key=hex_key)
+    env_settings = Settings(pingvault_data_dir=data_dir, pingvault_master_key=hex_key)
     assert load_or_create_master_key(env_settings) == bytes.fromhex(hex_key)
 
     # Invalid length key is rejected immediately
-    bad_settings = Settings(subradar_data_dir=data_dir, subradar_master_key="dG9vLXNob3J0")
+    bad_settings = Settings(pingvault_data_dir=data_dir, pingvault_master_key="dG9vLXNob3J0")
     with pytest.raises(ValueError, match="32"):
         load_or_create_master_key(bad_settings)
 

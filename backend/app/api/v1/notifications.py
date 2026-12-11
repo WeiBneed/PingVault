@@ -131,6 +131,6 @@ async def post_test_notification(
     session: DBSessionDep,
     settings: SettingsDep,
 ) -> NotificationTestResponse:
-    """立即发送一条标题带 `【SubRadar】连通性测试` 的测试通知，失败返 `400 NOTIFICATION_SEND_FAILED`。"""
+    """立即发送一条标题带 `【PingVault】连通性测试` 的测试通知，失败返 `400 NOTIFICATION_SEND_FAILED`。"""
     latency_ms = await send_test_notification(session, channel_id, settings=settings)
     return NotificationTestResponse(sent=True, latency_ms=latency_ms)

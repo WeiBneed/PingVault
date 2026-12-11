@@ -36,7 +36,7 @@ from app.services.probe_service import (
 )
 from app.services.subscription_service import rollover_due_subscriptions
 
-logger = logging.getLogger("subradar.scheduler")
+logger = logging.getLogger("pingvault.scheduler")
 
 STARTUP_CATCHUP_DELAY_SEC = 30
 
@@ -211,7 +211,7 @@ class SchedulerManager:
         logger.info(
             "APScheduler started with %d jobs (timezone=%s)",
             len(scheduler.get_jobs()),
-            cfg.subradar_timezone,
+            cfg.pingvault_timezone,
         )
 
     def shutdown(self) -> None:

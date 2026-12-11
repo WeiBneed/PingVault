@@ -113,7 +113,7 @@ class ProviderAdapter(ABC):
             follow_redirects=False,
             timeout=httpx.Timeout(timeout_sec),
             transport=self._transport,
-            headers={"User-Agent": "SubRadar-Probe/1.0"},
+            headers={"User-Agent": "PingVault-Probe/1.0"},
         )
 
     async def ensure_safe_url(self, url_or_host: str, *, field_name: str = "target") -> tuple[str, int, list[str]]:

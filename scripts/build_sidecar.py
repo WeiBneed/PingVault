@@ -5,7 +5,7 @@
 
 功能：
 1. 自动探测当前宿主机操作系统与 CPU 架构（或优先读取 `--target-triple` / `TAURI_ENV_TARGET_TRIPLE` 交叉编译标识），
-   生成符合 Tauri v2 `externalBin` 强制命名规范的文件名：`subradar-engine-<target_triple>[.exe]`；
+   生成符合 Tauri v2 `externalBin` 强制命名规范的文件名：`pingvault-engine-<target_triple>[.exe]`；
 2. 显式收集 `aiosqlite`、`sqlalchemy`、`cryptography`、`tzdata`（保障跨平台 `Asia/Shanghai` IANA 时区库完整）等动态模块；
 3. Windows/macOS 下附带 `--noconsole` 消除命令行黑框闪烁，最终产物输出至 `src-tauri/binaries/`。
 """
@@ -68,7 +68,7 @@ def build_pyinstaller_command(
 ) -> tuple[list[str], Path]:
     """组装 PyInstaller 命令行参数并返回 `(cmd, final_binary_path)`。"""
     is_windows = "windows" in target_triple.lower()
-    binary_stem = f"subradar-engine-{target_triple}"
+    binary_stem = f"pingvault-engine-{target_triple}"
     expected_path = dist_dir / (f"{binary_stem}.exe" if is_windows else binary_stem)
 
     hidden_imports = [
@@ -124,7 +124,7 @@ def build_pyinstaller_command(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Build SubRadar PyInstaller Sidecar for Tauri v2")
+    parser = argparse.ArgumentParser(description="Build PingVault PyInstaller Sidecar for Tauri v2")
     parser.add_argument("--target-triple", default="", help="Explicit Rust target triple override")
     args = parser.parse_args(argv)
 

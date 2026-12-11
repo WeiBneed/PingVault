@@ -39,7 +39,7 @@ import type {
 declare global {
   interface Window {
     /** Tauri v2 桌面端启动时动态注入的本地 Python Sidecar 回环根地址（如 "http://127.0.0.1:54321"）。 */
-    __SUBRADAR_API_BASE__?: string
+    __PINGVAULT_API_BASE__?: string
     /** Tauri v2 原生运行时内部标识。 */
     __TAURI_INTERNALS__?: unknown
   }
@@ -49,18 +49,18 @@ declare global {
 export function isTauriDesktopRuntime(): boolean {
   return (
     typeof window !== 'undefined' &&
-    (Boolean(window.__TAURI_INTERNALS__) || typeof window.__SUBRADAR_API_BASE__ === 'string')
+    (Boolean(window.__TAURI_INTERNALS__) || typeof window.__PINGVAULT_API_BASE__ === 'string')
   )
 }
 
 /**
  * 解析当前运行环境的后端服务根地址：
- * - Tauri 原生桌面模式：读取由主进程注入的 `window.__SUBRADAR_API_BASE__`；
+ * - Tauri 原生桌面模式：读取由主进程注入的 `window.__PINGVAULT_API_BASE__`；
  * - Web / Docker 单容器或 Vite 开发代理模式：返回空字符串 `""`（使用同源相对路径，100% 零回归）。
  */
 export function getBackendBaseUrl(): string {
-  if (typeof window !== 'undefined' && typeof window.__SUBRADAR_API_BASE__ === 'string') {
-    return window.__SUBRADAR_API_BASE__.trim().replace(/\/+$/, '')
+  if (typeof window !== 'undefined' && typeof window.__PINGVAULT_API_BASE__ === 'string') {
+    return window.__PINGVAULT_API_BASE__.trim().replace(/\/+$/, '')
   }
   const envBase = import.meta.env.VITE_API_BASE_URL
   if (typeof envBase === 'string' && envBase.trim()) {
@@ -417,7 +417,7 @@ export async function downloadBackupExport(): Promise<{ blob: Blob; filename: st
   }
   const disposition = response.headers.get('content-disposition') ?? ''
   const match = disposition.match(/filename="([^"]+)"/)
-  const filename = match?.[1] ?? `subradar_backup_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.json`
+  const filename = match?.[1] ?? `pingvault_backup_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.json`
   const blob = await response.blob()
   return { blob, filename }
 }

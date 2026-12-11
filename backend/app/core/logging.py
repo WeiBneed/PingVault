@@ -56,7 +56,7 @@ def setup_logging(settings: Settings | None = None) -> None:
     logs_dir.mkdir(parents=True, exist_ok=True)
     log_file = logs_dir / "app.log"
 
-    level = getattr(logging, cfg.subradar_log_level.upper(), logging.INFO)
+    level = getattr(logging, cfg.pingvault_log_level.upper(), logging.INFO)
     fmt = "%(asctime)s | %(levelname)-8s | %(name)s | %(message)s"
     formatter = RedactingFormatter(fmt=fmt, datefmt="%Y-%m-%d %H:%M:%S")
     sensitive_filter = SensitiveDataFilter()

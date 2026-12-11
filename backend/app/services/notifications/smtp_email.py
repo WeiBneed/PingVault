@@ -21,14 +21,14 @@ SmtpSyncSender = Callable[[EmailMessage, dict[str, Any], float], None]
 
 
 def build_smtp_email_message(event: AlertEvent, config: dict[str, Any]) -> EmailMessage:
-    """构造带 `【SubRadar】` 标题前缀的 UTF-8 纯文本告警邮件。"""
+    """构造带 `【PingVault】` 标题前缀的 UTF-8 纯文本告警邮件。"""
     from_addr = str(config.get("from_addr") or config.get("username") or "").strip()
     to_addr = str(config.get("to_addr") or "").strip()
     if not from_addr or not to_addr:
         raise NotificationDeliveryError("SMTP 邮件配置缺少发件人 (from_addr) 或收件人 (to_addr)")
 
     clean_title = (
-        event.title if event.title.startswith("【SubRadar】") else f"【SubRadar】{event.title}"
+        event.title if event.title.startswith("【PingVault】") else f"【PingVault】{event.title}"
     )
 
     msg = EmailMessage()

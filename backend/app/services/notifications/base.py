@@ -49,7 +49,7 @@ class NotificationAdapter(ABC):
             follow_redirects=False,
             timeout=httpx.Timeout(timeout_sec),
             transport=self._transport,
-            headers={"User-Agent": "SubRadar-Notifier/1.0"},
+            headers={"User-Agent": "PingVault-Notifier/1.0"},
         )
 
     async def ensure_safe_webhook(self, webhook_url: str) -> None:

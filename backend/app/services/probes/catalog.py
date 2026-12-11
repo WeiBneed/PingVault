@@ -522,7 +522,7 @@ PROBE_CATALOG: tuple[ProbeCatalogEntry, ...] = (
         ),
         default_threshold=Decimal("14"),
         target_label="监控公网域名（支持自动提取注册根域名）",
-        target_placeholder="example.com 或 app.subradar.dev",
+        target_placeholder="example.com 或 app.pingvault.dev",
         hint="免密钥探测：通过 IANA RDAP 权威注册局（含 7 天本地缓存）精确计算域名到期剩余天数。",
     ),
     ProbeCatalogEntry(
