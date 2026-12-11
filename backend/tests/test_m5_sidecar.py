@@ -46,7 +46,7 @@ def test_sidecar_cli_args_and_cross_platform_target_triples(tmp_path: Path) -> N
         dist_dir=tmp_path / "bin",
         work_dir=tmp_path / "work",
     )
-    assert bin_win.name == "subradar-engine-x86_64-pc-windows-msvc.exe"
+    assert bin_win.name == "pingvault-engine-x86_64-pc-windows-msvc.exe"
     assert "--noconsole" in cmd_win
     assert "tzdata" in cmd_win
 
@@ -57,7 +57,7 @@ def test_sidecar_cli_args_and_cross_platform_target_triples(tmp_path: Path) -> N
         dist_dir=tmp_path / "bin",
         work_dir=tmp_path / "work",
     )
-    assert bin_mac.name == "subradar-engine-aarch64-apple-darwin"
+    assert bin_mac.name == "pingvault-engine-aarch64-apple-darwin"
 
     _, bin_linux = builder.build_pyinstaller_command(
         python_executable="python3",
@@ -65,20 +65,20 @@ def test_sidecar_cli_args_and_cross_platform_target_triples(tmp_path: Path) -> N
         dist_dir=tmp_path / "bin",
         work_dir=tmp_path / "work",
     )
-    assert bin_linux.name == "subradar-engine-x86_64-unknown-linux-gnu"
+    assert bin_linux.name == "pingvault-engine-x86_64-unknown-linux-gnu"
 
 
 async def test_bootstrap_sidecar_schema_is_idempotent_and_stamps_alembic_version(
     tmp_path: Path,
 ) -> None:
     """验证冻结边车在无外部 alembic CLI 时，能将 7 张核心表与 alembic_version 幂等落盘至指定用户目录。"""
-    desktop_data = tmp_path / "os_user_appdata" / "SubRadar" / "data"
+    desktop_data = tmp_path / "os_user_appdata" / "PingVault" / "data"
 
     # 连续执行两次验证升级覆盖安装时的完全幂等性
     await bootstrap_sidecar_schema(desktop_data)
     await bootstrap_sidecar_schema(desktop_data)
 
-    assert (desktop_data / "subradar.db").is_file()
+    assert (desktop_data / "pingvault.db").is_file()
     assert (desktop_data / "uploads").is_dir()
     assert (desktop_data / "logs").is_dir()
 
@@ -158,7 +158,7 @@ def test_tauri_v2_manifest_capabilities_and_multiplatform_icons_integrity() -> N
 
     conf = json.loads(conf_path.read_text(encoding="utf-8"))
     assert conf["identifier"] == "com.pingvault.app"
-    assert "binaries/subradar-engine" in conf["bundle"]["externalBin"]
+    assert "binaries/pingvault-engine" in conf["bundle"]["externalBin"]
 
     for rel_icon in conf["bundle"]["icon"]:
         icon_file = tauri_dir / rel_icon
@@ -172,7 +172,7 @@ def test_tauri_v2_manifest_capabilities_and_multiplatform_icons_integrity() -> N
             assert head[:4] == b"icns"
 
     rs_source = main_rs.read_text(encoding="utf-8")
-    assert "__SUBRADAR_API_BASE__" in rs_source
+    assert "__PINGVAULT_API_BASE__" in rs_source
     assert "WindowEvent::CloseRequested" in rs_source
     assert "RunEvent::Exit" in rs_source
     assert "tauri_plugin_notification::init()" in rs_source

@@ -167,7 +167,7 @@ onMounted(() => {
     <!-- 首次无数据空态引导卡 -->
     <EmptyStateCard
       v-else-if="isEmptyState"
-      title="欢迎来到 SubRadar 深海数字资产雷达"
+      title="欢迎来到 PingVault 深海数字资产雷达"
       description="当前还没有订阅账单或资产探针。你可以一键加载内置演示数据快速体验翻页数字、时间线与探针预警，或直接导入微信/支付宝账单。"
     >
       <template #actions>

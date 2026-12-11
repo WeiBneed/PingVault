@@ -101,15 +101,15 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag_name || 'v1.0.0' }}
-          releaseName: "SubRadar ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag_name || 'v1.0.0' }}"
+          releaseName: "PingVault ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag_name || 'v1.0.0' }}"
           releaseBody: |
-            ## SubRadar 原生桌面客户端下载指南（Local-First · 零外部依赖）
+            ## PingVault 原生桌面客户端下载指南（Local-First · 零外部依赖）
 
             请根据您的操作系统选择下方对应的安装包下载：
-            - **Windows 10 / 11 (64位)**：下载 `SubRadar_*_x64-setup.exe`（推荐，双击按向导安装，支持右下角托盘常驻）或 `.msi`
-            - **macOS (Apple Silicon M1/M2/M3/M4)**：下载 `SubRadar_*_aarch64.dmg`
-            - **macOS (Intel 芯片)**：下载 `SubRadar_*_x64.dmg`
-              > *macOS 首次打开提示「无法验证开发者」时，请在访达 `/Applications` 中按住 Control 右键点击 SubRadar 选择「打开」，或在终端执行 `xattr -cr /Applications/SubRadar.app` 即可。*
+            - **Windows 10 / 11 (64位)**：下载 `PingVault_*_x64-setup.exe`（推荐，双击按向导安装，支持右下角托盘常驻）或 `.msi`
+            - **macOS (Apple Silicon M1/M2/M3/M4)**：下载 `PingVault_*_aarch64.dmg`
+            - **macOS (Intel 芯片)**：下载 `PingVault_*_x64.dmg`
+              > *macOS 首次打开提示「无法验证开发者」时，请在访达 `/Applications` 中按住 Control 右键点击 PingVault 选择「打开」，或在终端执行 `xattr -cr /Applications/PingVault.app` 即可。*
             - **Linux (Ubuntu / Debian / 通用发行版)**：下载 `.deb` 或免安装赋予执行权限即跑的 `.AppImage`
           releaseDraft: false
           prerelease: false

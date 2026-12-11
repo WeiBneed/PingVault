@@ -14,7 +14,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.logging import scrub_sensitive_text
 
-logger = logging.getLogger("subradar.exceptions")
+logger = logging.getLogger("pingvault.exceptions")
 
 
 class ErrorCode(StrEnum):

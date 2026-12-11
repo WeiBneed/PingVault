@@ -48,7 +48,7 @@ async def get_health(settings: SettingsDep) -> HealthResponse:
     return HealthResponse(
         status="ok",
         scheduler_running=scheduler_manager.is_running,
-        timezone=settings.subradar_timezone,
+        timezone=settings.pingvault_timezone,
         version=settings.version,
     )
 
@@ -148,7 +148,7 @@ async def get_backup_export(
     """全量 JSON 脱敏备份导出（带下载附件头，严禁包含任何明文 API Key / Webhook / 密码）。"""
     backup_dict = await export_sanitized_backup(session)
     date_tag = datetime.now(settings.tz).strftime("%Y%m%d")
-    filename = f"subradar_backup_{date_tag}.json"
+    filename = f"pingvault_backup_{date_tag}.json"
     body_bytes = json.dumps(backup_dict, ensure_ascii=False, indent=2).encode("utf-8")
     return Response(
         content=body_bytes,

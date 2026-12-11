@@ -1,4 +1,4 @@
-﻿# SubRadar Git Ignore
+﻿# PingVault Git Ignore
 .env
 .env.*
 !.env.example

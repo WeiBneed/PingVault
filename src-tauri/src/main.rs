@@ -1,16 +1,16 @@
 // Windows Release 模式下隐藏控制台黑框
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-//! SubRadar Tauri v2 原生桌面外壳主入口（工程规范 §14.1 / §14.2）：
+//! PingVault Tauri v2 原生桌面外壳主入口（工程规范 §14.1 / §14.2）：
 //! 1. 单实例锁（Single Instance）：重复双击图标自动唤醒并聚焦已有主窗口，防止争抢 SQLite 锁；
 //! 2. 动态空闲端口与标准用户目录隔离：绑定 `127.0.0.1:0` 分配空闲端口，解析系统 `app_data_dir()/data`
-//!    拉起隐藏的 `subradar-engine` Python 边车子进程；
+//!    拉起隐藏的 `pingvault-engine` Python 边车子进程；
 //! 3. 健康探活与零配置基址注入：后台轮询 `/api/v1/health` 就绪后，通过 `initialization_script`
-//!    向 WebView 注入 `window.__SUBRADAR_API_BASE__` 并平滑呈现主窗口；
+//!    向 WebView 注入 `window.__PINGVAULT_API_BASE__` 并平滑呈现主窗口；
 //! 4. 原生操作系统级桌面弹窗守护线程：常驻后台消费 `POST /api/v1/notifications/desktop/drain`，
 //!    即使主窗口已关闭隐藏在系统托盘，也能第一时间通过 Windows Toast / macOS 通知中心 / Linux D-Bus 弹出止损告警；
 //! 5. 系统托盘常驻与防孤儿进程：点击窗口右上角 `×` 隐藏至托盘保持后台 `APScheduler` 巡检在线；
-//!    点击托盘「彻底退出」或进程结束时可靠终止 `subradar-engine` 子进程。
+//!    点击托盘「彻底退出」或进程结束时可靠终止 `pingvault-engine` 子进程。
 
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
@@ -216,7 +216,7 @@ fn setup_system_tray(app: &AppHandle) -> tauri::Result<()> {
     let quit_item = MenuItem::with_id(app, "quit_app", "彻底退出（停止后台巡检）", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show_item, &sep, &quit_item])?;
 
-    let mut tray_builder = TrayIconBuilder::with_id("subradar-tray")
+    let mut tray_builder = TrayIconBuilder::with_id("pingvault-tray")
         .tooltip("PingVault · 本地数字订阅与 AI 配额金库")
         .menu(&menu)
         .show_menu_on_left_click(false)
@@ -273,20 +273,20 @@ fn main() {
             let base_app_data = app
                 .path()
                 .app_data_dir()
-                .unwrap_or_else(|_| std::env::temp_dir().join("SubRadar"));
+                .unwrap_or_else(|_| std::env::temp_dir().join("PingVault"));
             let user_data_dir = base_app_data.join("data");
             let _ = std::fs::create_dir_all(&user_data_dir);
 
-            // 2. 在非 Debug 自带外部后端模式下，静默拉起冻结的 subradar-engine 边车
-            let skip_sidecar = std::env::var("SUBRADAR_SKIP_SIDECAR")
+            // 2. 在非 Debug 自带外部后端模式下，静默拉起冻结的 pingvault-engine 边车
+            let skip_sidecar = std::env::var("PINGVAULT_SKIP_SIDECAR")
                 .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
                 .unwrap_or(false);
 
             if !skip_sidecar {
                 let sidecar_cmd = app
                     .shell()
-                    .sidecar("subradar-engine")
-                    .map_err(|e| format!("Failed to locate subradar-engine sidecar: {e}"))?
+                    .sidecar("pingvault-engine")
+                    .map_err(|e| format!("Failed to locate pingvault-engine sidecar: {e}"))?
                     .args([
                         "--host",
                         "127.0.0.1",
@@ -298,7 +298,7 @@ fn main() {
 
                 let (_rx, child) = sidecar_cmd
                     .spawn()
-                    .map_err(|e| format!("Failed to spawn subradar-engine sidecar: {e}"))?;
+                    .map_err(|e| format!("Failed to spawn pingvault-engine sidecar: {e}"))?;
 
                 if let Some(state) = app.try_state::<SidecarState>() {
                     if let Ok(mut guard) = state.child.lock() {
@@ -312,7 +312,7 @@ fn main() {
 
             // 4. 创建主窗口（先隐藏，通过 initialization_script 在任意前端代码执行前注入动态端口基址）
             let init_js = format!(
-                "window.__SUBRADAR_API_BASE__ = {:?};",
+                "window.__PINGVAULT_API_BASE__ = {:?};",
                 api_base
             );
 
@@ -358,7 +358,7 @@ fn main() {
             }
         })
         .build(tauri::generate_context!())
-        .expect("error while building SubRadar Tauri application");
+        .expect("error while building PingVault Tauri application");
 
     app.run(|app_handle, event| {
         if matches!(event, RunEvent::Exit) {

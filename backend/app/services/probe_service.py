@@ -55,7 +55,7 @@ from app.services.probes.spike_detector import (
     evaluate_usage_spike,
 )
 
-logger = logging.getLogger("subradar.probe_service")
+logger = logging.getLogger("pingvault.probe_service")
 
 CHECK_ALL_CONCURRENCY = 5
 HISTORY_RETENTION_DAYS = 90

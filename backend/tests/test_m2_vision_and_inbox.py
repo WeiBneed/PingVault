@@ -62,7 +62,7 @@ def test_settings_ssrf_local_ollama_exemption_and_ai_connectivity(
 ) -> None:
     app = create_app()
     with TestClient(app) as client:
-        # 1. 默认 SUBRADAR_ALLOW_LOCAL_AI_URL=false 时拦截本地 127.0.0.1 Ollama 地址
+        # 1. 默认 PINGVAULT_ALLOW_LOCAL_AI_URL=false 时拦截本地 127.0.0.1 Ollama 地址
         blocked = client.put(
             "/api/v1/settings",
             json={
@@ -74,8 +74,8 @@ def test_settings_ssrf_local_ollama_exemption_and_ai_connectivity(
         assert blocked.status_code == 400
         assert blocked.json()["error"]["code"] == "SSRF_BLOCKED"
 
-    # 2. 开启 SUBRADAR_ALLOW_LOCAL_AI_URL=true 后允许保存本机 Ollama，且密钥加密脱敏存储
-    monkeypatch.setenv("SUBRADAR_ALLOW_LOCAL_AI_URL", "true")
+    # 2. 开启 PINGVAULT_ALLOW_LOCAL_AI_URL=true 后允许保存本机 Ollama，且密钥加密脱敏存储
+    monkeypatch.setenv("PINGVAULT_ALLOW_LOCAL_AI_URL", "true")
     get_settings.cache_clear()
 
     with TestClient(app) as client:

@@ -8,11 +8,11 @@
 
 [简体中文](README.md) · **English**
 
-[![Latest Release](https://img.shields.io/github/v/release/hjbniubi/SubRadar?style=for-the-badge&logo=github&label=Download%20Desktop%20App&color=22d3ee)](https://github.com/hjbniubi/SubRadar/releases/latest)
-[![Build Status](https://img.shields.io/github/actions/workflow/status/hjbniubi/SubRadar/ci.yml?branch=main&style=for-the-badge&logo=githubactions&label=CI)](https://github.com/hjbniubi/SubRadar/actions)
+[![Latest Release](https://img.shields.io/github/v/release/WeiBneed/PingVault?style=for-the-badge&logo=github&label=Download%20Desktop%20App&color=22d3ee)](https://github.com/WeiBneed/PingVault/releases/latest)
+[![Build Status](https://img.shields.io/github/actions/workflow/status/WeiBneed/PingVault/ci.yml?branch=main&style=for-the-badge&logo=githubactions&label=CI)](https://github.com/WeiBneed/PingVault/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-34d399?style=for-the-badge)](LICENSE)
 
-[**📥 Download Desktop Installers (Windows / macOS / Linux)**](https://github.com/hjbniubi/SubRadar/releases/latest)
+[**📥 Download Desktop Installers (Windows / macOS / Linux)**](https://github.com/WeiBneed/PingVault/releases/latest)
 
 </div>
 
@@ -48,7 +48,7 @@
 
 ## 📥 Download & Install
 
-Grab the installer for your OS from **[GitHub Releases](https://github.com/hjbniubi/SubRadar/releases/latest)**:
+Grab the installer for your OS from **[GitHub Releases](https://github.com/WeiBneed/PingVault/releases/latest)**:
 
 | OS | Installer | Notes | Local Data Directory |
 | :--- | :--- | :--- | :--- |

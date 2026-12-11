@@ -50,7 +50,7 @@ def test_templates_endpoint_and_alias_matching(init_isolated_schema: None) -> No
 
 
 async def test_fx_service_remote_refresh_and_offline_fallback(tmp_path: Path) -> None:
-    settings = Settings(subradar_data_dir=tmp_path / "fx_test")
+    settings = Settings(pingvault_data_dir=tmp_path / "fx_test")
     engine = build_async_engine(settings)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
@@ -140,7 +140,7 @@ def test_subscription_crud_xss_guard_and_active_only_dashboard(
                 "next_billing_date": str(today + timedelta(days=3)),
                 "is_trial": True,
                 "template_key": "cursor_pro",
-                "notes": "work@subradar.dev",
+                "notes": "work@pingvault.dev",
             },
         )
         assert create_usd.status_code == 201
@@ -168,7 +168,7 @@ def test_subscription_crud_xss_guard_and_active_only_dashboard(
         assert sub_cny["monthly_cny"] == 10.0  # 120 / 12
 
         # 3. 关键字与分类筛选
-        q_resp = client.get("/api/v1/subscriptions", params={"q": "work@subradar.dev"})
+        q_resp = client.get("/api/v1/subscriptions", params={"q": "work@pingvault.dev"})
         assert q_resp.status_code == 200
         assert len(q_resp.json()) == 1
 

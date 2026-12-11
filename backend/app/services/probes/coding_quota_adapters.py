@@ -1,6 +1,6 @@
 """AI 编程助手配额燃料表探针驱动：Claude Code / GitHub Copilot / Cursor Pro / OpenAI Codex CLI。
 
-借鉴开源本地优先工具（`CodexBar` / `UsageAtlas`）的核心机制，遵循 SubRadar 隐私与安全红线：
+借鉴开源本地优先工具（`CodexBar` / `UsageAtlas`）的核心机制，遵循 PingVault 隐私与安全红线：
 1. 支持双凭证来源：
    - 显式填入只读 OAuth / Session Token（经 AES-256-GCM 加密落库，跨端 & Docker 通用）；
    - 当用户在探针表单显式勾选 `use_local_cli_auth=true` 时，按需只读读取本机已登录 CLI/IDE 本地凭证文件

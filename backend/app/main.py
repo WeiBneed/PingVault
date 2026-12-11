@@ -40,9 +40,9 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 def create_app() -> FastAPI:
     """工厂函数：创建并组装桌面端本地回环 FastAPI 实例（不在导入期访问数据库，确保测试环境完全隔离）。"""
     app = FastAPI(
-        title="SubRadar Desktop Engine",
+        title="PingVault Desktop Engine",
         version="1.0.0",
-        description="Local-First Desktop Sidecar Engine for SubRadar",
+        description="Local-First Desktop Sidecar Engine for PingVault",
         lifespan=lifespan,
     )
 

@@ -88,7 +88,7 @@ def _generate_der_and_pem_cert(
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     subject = x509.Name(
         [
-            x509.NameAttribute(NameOID.ORGANIZATION_NAME, issuer_org if self_signed else "SubRadar Leaf"),
+            x509.NameAttribute(NameOID.ORGANIZATION_NAME, issuer_org if self_signed else "PingVault Leaf"),
             x509.NameAttribute(NameOID.COMMON_NAME, common_name),
         ]
     )
@@ -411,7 +411,7 @@ async def test_infra_rdap_extracts_root_domain_uses_iana_bootstrap_and_handles_e
     isolated_env: Path,
 ) -> None:
     """RDAP：剥离 URL 子域/路径提取注册根域名，缓存 IANA dns.json，并正确计算剩余正/负天数。"""
-    assert extract_registrable_domain("blog.subradar.dev") == "subradar.dev"
+    assert extract_registrable_domain("blog.pingvault.dev") == "pingvault.dev"
     assert extract_registrable_domain("api.service.example.co.uk") == "example.co.uk"
 
     future_exp = (datetime.now(UTC) + timedelta(days=120, hours=6)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -428,11 +428,11 @@ async def test_infra_rdap_extracts_root_domain_uses_iana_bootstrap_and_handles_e
                     ],
                 },
             )
-        if url == "https://pubapi.registry.google/rdap/domain/subradar.dev":
+        if url == "https://pubapi.registry.google/rdap/domain/pingvault.dev":
             return httpx.Response(
                 200,
                 json={
-                    "ldhName": "subradar.dev",
+                    "ldhName": "pingvault.dev",
                     "events": [
                         {"eventAction": "registration", "eventDate": "2024-08-19T00:00:00Z"},
                         {"eventAction": "expiration", "eventDate": future_exp},
@@ -449,13 +449,13 @@ async def test_infra_rdap_extracts_root_domain_uses_iana_bootstrap_and_handles_e
 
     adapter = get_probe_adapter("rdap", transport=httpx.MockTransport(handler))
     res = await adapter.check(
-        ProbeContext(probe_type="rdap", target="https://blog.subradar.dev/docs/getting-started")
+        ProbeContext(probe_type="rdap", target="https://blog.pingvault.dev/docs/getting-started")
     )
 
     assert res.status == "ok"
     assert res.currency == "DAYS"
     assert res.value == Decimal("120")
-    assert res.meta["root_domain"] == "subradar.dev"
+    assert res.meta["root_domain"] == "pingvault.dev"
     assert res.meta["registrar"] == "Cloudflare, Inc."
     # 验证 IANA Bootstrap 已缓存至隔离的 data/iana_rdap_dns.json
     cache_file = isolated_env / "iana_rdap_dns.json"

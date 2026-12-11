@@ -93,7 +93,7 @@ _FALLBACK_RDAP_SERVERS: dict[str, str] = {
 
 
 def extract_registrable_domain(hostname: str) -> str:
-    """从已通过 SSRF 语法解析的主机名中提取可注册根域名（如 `blog.subradar.dev` -> `subradar.dev`）。"""
+    """从已通过 SSRF 语法解析的主机名中提取可注册根域名（如 `blog.pingvault.dev` -> `pingvault.dev`）。"""
     cleaned = hostname.strip().rstrip(".").lower()
     parts = [p for p in cleaned.split(".") if p]
     if len(parts) < 2:
@@ -187,7 +187,7 @@ class RDAPDomainAdapter(ProviderAdapter):
 
     工作流：
     1. 剥离输入 URL 的协议/路径并先对用户输入的域名做 SSRF 校验（拦截 `127.0.0.1`、`localhost`、内网域名）；
-    2. 提取可注册根域名（如 `blog.subradar.dev` -> `subradar.dev`），读取 `data/iana_rdap_dns.json` 本地缓存（过期或缺失则异步拉取刷新，断网自动降级内置静态映射表）；
+    2. 提取可注册根域名（如 `blog.pingvault.dev` -> `pingvault.dev`），读取 `data/iana_rdap_dns.json` 本地缓存（过期或缺失则异步拉取刷新，断网自动降级内置静态映射表）；
     3. 对路由出的 RDAP 服务器再次做 SSRF 校验，请求 `GET {rdap_base}/domain/{root_domain}` 解析 `expiration` 事件计算距今天数。
     """
 

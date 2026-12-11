@@ -1,1 +1,1 @@
-"""Core infrastructure modules for SubRadar."""
+"""Core infrastructure modules for PingVault."""

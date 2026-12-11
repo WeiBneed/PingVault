@@ -1,7 +1,7 @@
 """原生操作系统级桌面弹窗通知渠道适配器与内存回环投递队列。
 
 架构设计说明：
-- SubRadar 采用 `Tauri v2 原生桌面外壳 (Rust) + subradar-engine 本地隐藏边车 (Python)` 双进程架构；
+- PingVault 采用 `Tauri v2 原生桌面外壳 (Rust) + pingvault-engine 本地隐藏边车 (Python)` 双进程架构；
 - 当应用最小化隐藏至系统托盘（WebView 处于后台休眠或隐藏状态）时，定时巡检由 Python 边车触发，
   而操作系统原生弹窗（Windows Toast / macOS Notification Center / Linux D-Bus）必须由 Tauri Rust 主进程通过
   `tauri-plugin-notification` 调用系统 API 弹出；

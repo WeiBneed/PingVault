@@ -52,10 +52,10 @@ def _decode_key_material(raw: str, source_label: str) -> bytes:
 
 
 def load_or_create_master_key(settings: Settings | None = None) -> bytes:
-    """按 ENV SUBRADAR_MASTER_KEY > data/.master_key 优先级加载主密钥；首次启动自动生成落盘。"""
+    """按 ENV PINGVAULT_MASTER_KEY > data/.master_key 优先级加载主密钥；首次启动自动生成落盘。"""
     cfg = settings or get_settings()
-    if cfg.subradar_master_key.strip():
-        return _decode_key_material(cfg.subradar_master_key, "SUBRADAR_MASTER_KEY")
+    if cfg.pingvault_master_key.strip():
+        return _decode_key_material(cfg.pingvault_master_key, "PINGVAULT_MASTER_KEY")
 
     key_path: Path = cfg.master_key_path
     key_path.parent.mkdir(parents=True, exist_ok=True)
@@ -82,7 +82,7 @@ class SecurityManager:
 
     def get_master_key(self, settings: Settings | None = None) -> bytes:
         cfg = settings or get_settings()
-        source_sig = (cfg.subradar_master_key.strip(), str(cfg.master_key_path))
+        source_sig = (cfg.pingvault_master_key.strip(), str(cfg.master_key_path))
         if self._cached_key is None or self._cached_source != source_sig:
             self._cached_key = load_or_create_master_key(cfg)
             self._cached_source = source_sig
